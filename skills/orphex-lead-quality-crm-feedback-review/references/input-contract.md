@@ -37,31 +37,52 @@ Report the read, excluded and unmatched row counts with their reasons, and the m
 
 ## Joining several files
 
-Read the ads file and the CRM file on their own, then send their `rows` together:
+The complete fictional input as two exports, campaign cost and CRM stages added up per campaign and stage, with no person in either. `matched` counts the leads found in the CRM; `qualified` and `won` are parts of it.
+
+~~~csv
+campaign_id,currency,spend,platform_leads
+c1,USD,1000,100
+c2,USD,1000,50
+~~~
+
+~~~csv
+campaign_id,stage,leads
+c1,matched,80
+c1,qualified,24
+c1,won,8
+c2,matched,45
+c2,qualified,27
+c2,won,9
+~~~
+
+Read each file on its own, then send their `rows` together:
 
 ~~~json
 {"key": ["campaign_id"], "files": [
   {"name": "ads.csv", "one_row_per": ["campaign_id"], "money": ["spend"], "counts": ["platform_leads"], "time_zone": "UTC",
-   "rows": [{"campaign_id": "c5", "currency": "USD", "spend": 400, "platform_leads": 50}, {"campaign_id": "c6", "currency": "USD", "spend": 300, "platform_leads": 40}]},
+   "rows": [{"campaign_id": "c1", "currency": "USD", "spend": 1000, "platform_leads": 100}, {"campaign_id": "c2", "currency": "USD", "spend": 1000, "platform_leads": 50}]},
   {"name": "crm.csv", "one_row_per": ["campaign_id", "stage"], "counts": ["leads"], "time_zone": "UTC",
-   "rows": [{"campaign_id": "c5", "stage": "matched", "leads": 45}, {"campaign_id": "c5", "stage": "qualified", "leads": 9},
-            {"campaign_id": "c6", "stage": "matched", "leads": 36}, {"campaign_id": "c6", "stage": "qualified", "leads": 18}]}]}
+   "rows": [{"campaign_id": "c1", "stage": "matched", "leads": 80}, {"campaign_id": "c1", "stage": "qualified", "leads": 24}, {"campaign_id": "c1", "stage": "won", "leads": 8},
+            {"campaign_id": "c2", "stage": "matched", "leads": 45}, {"campaign_id": "c2", "stage": "qualified", "leads": 27}, {"campaign_id": "c2", "stage": "won", "leads": 9}]}]}
 ~~~
 
 Run `python3 scripts/marketing_math.py join < request.json`; it opens no file. `key` names the fields the files share. Each file states `one_row_per`, the fields that together name one of its rows, and `money` and `counts`, the fields to add up. `add_over` lists the `one_row_per` fields whose rows may be added, such as days of spend; any other one, such as a CRM stage, keeps its own line in `separate`, because stages overlap. Pass `row_counts` from the reader, and `period`, `date_basis`, `time_zone` and `event` when known: `definitions_differ` and `not_stated` list what the files do not share or say. Do not divide or compare amounts of two files while their period, currency or event differs.
 
 `files` gives the rows and totals of each file. `matches` gives the match rate of each file in each other file, and the unmatched rows with their amounts. `rows` holds one line per key with each amount once, and `missing_from` names the files without that key. A blank never replaces a value; when two files give different values the field stays null and `conflicts` shows both. `names` lists an id whose name changed and a name that two ids share.
 
-`status` is `stopped`, with the reason, when a key is blank or repeats within `one_row_per`, a name stands for two ids or is used although every file has the id, a date key lacks one common time zone and date basis, no key matches, or rows are missing. Then report each file's own totals and ask for what repairs the key; do not retry with a looser one. When the user confirms that some CRM records name no campaign, set `rows_without_id` to `own-line` in the reader and in that file: they stay apart under `rows_without_id` and are matched to nothing. Here c5 keeps its 400 once although two stage rows match it.
+`status` is `stopped`, with the reason, when a key is blank or repeats within `one_row_per`, a name stands for two ids or is used although every file has the id, a date key lacks one common time zone and date basis, no key matches, or rows are missing. Then report each file's own totals and ask for what repairs the key; do not retry with a looser one. When the user confirms that some CRM records name no campaign, set `rows_without_id` to `own-line` in the reader and in that file: they stay apart under `rows_without_id` and are matched to nothing. Here c1 keeps its 1000 once although three stage rows match it.
 
 Then check any order between campaigns with `order-check`:
 
 ~~~json
-{"measure": "outcome-share", "rows": [
-  {"id": "c5", "all": 50, "linked": 45, "outcomes": 9}, {"id": "c6", "all": 40, "linked": 36, "outcomes": 18}]}
+{"measure": "cost-per-outcome", "rows": [
+  {"id": "c1", "currency": "USD", "cost": 1000, "all": 100, "linked": 80, "outcomes": 8},
+  {"id": "c2", "currency": "USD", "cost": 1000, "all": 50, "linked": 45, "outcomes": 9}]}
 ~~~
 
-`all` is the originating leads, `linked` those found in the CRM and `outcomes` those that reached the stage. `linked_share` and `undetermined` show the coverage and the leads with an unknown outcome. `lowest` counts none of them and `highest` all of them: 9/50 to 14/50 for c5 and 18/40 to 22/40 for c6, so c6 is ahead in every case. `order` is given only when no pair is open; otherwise report `certainly_ahead_of` and leave the rest open. With `cost` and `currency` on each row, `measure` `cost-per-outcome` checks the cost order in the same way.
+`all` is the originating leads, `linked` those found in the CRM, `outcomes` those that reached the stage and `cost` the spend. `linked_share` and `undetermined` show the coverage and the leads with an unknown outcome. `lowest` counts all of them as successes and `highest` none: about 35.71 to 125.00 per won customer for c1 and 71.43 to 111.11 for c2, so `status` is `open`. `order` is given only when no pair is open; otherwise report `certainly_ahead_of` and leave the rest open. With `measure` `outcome-share` and no `cost`, the same command checks the order of a rate.
+
+The command does not return the turning point; count it as SKILL.md states. c1 is behind at 1000 / 8 = 125.00. One more won lead gives 1000 / 9 = 111.11, a tie with c2; two give 1000 / 10 = 100.00 and reverse the order.
 
 ## Optional calculator mapping
 
