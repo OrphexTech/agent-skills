@@ -49,6 +49,8 @@ npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skil
 npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-weekly-performance-review --agent codex
 ~~~
 
+Browse the collection on [skills.sh](https://www.skills.sh/orphextech/agent-skills), which shows the command `npx skills add orphextech/agent-skills`. That command has no release tag and no installer version, so for an installation you can check against a reviewed release, keep using the pinned single-skill command above.
+
 To use a skill in Claude or ChatGPT without a terminal, download its `<slug>.zip` from the [release](https://github.com/OrphexTech/agent-skills/releases/tag/v2.1.0) and upload it: in Claude, Customize › Skills › Upload a skill (code execution must be on for calculators); in ChatGPT, the Skills tab where the plan offers it. Each archive holds one top-level `<slug>/` folder; its SHA-256 is listed in the release catalog.
 
 Add `--global` for user scope across projects. Use the selected reviewed tag to update an older installation. Keep all linked resources with SKILL.md and compare the entire installed folder to that tag. Read [installation guidance](docs/INSTALL.md) for paths, listing, bundle commands, direct installation and carefully scoped removal.

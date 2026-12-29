@@ -1,0 +1,64 @@
+{
+  "$schema": "https://skills.sh/schemas/skills.sh.schema.json",
+  "groupings": [
+    {
+      "title": "Reporting & Diagnostics",
+      "skills": [
+        "orphex-anomaly-investigation",
+        "orphex-geo-device-breakdown-analysis",
+        "orphex-impression-share-auction-insights-review",
+        "orphex-weekly-performance-review",
+        "orphex-weekly-performance-summarizer"
+      ]
+    },
+    {
+      "title": "Campaign Optimization",
+      "skills": [
+        "orphex-account-structure-audit",
+        "orphex-keyword-mining-on-search-terms",
+        "orphex-merchant-feed-health-check",
+        "orphex-meta-delivery-audience-review",
+        "orphex-placement-cleaning",
+        "orphex-pmax-asset-group-search-themes-audit",
+        "orphex-quality-score-reviewer",
+        "orphex-search-term-cleaning"
+      ]
+    },
+    {
+      "title": "Creative & Messaging",
+      "skills": [
+        "orphex-creative-fatigue-detector",
+        "orphex-creative-signal-review",
+        "orphex-creative-test-brief-builder",
+        "orphex-rsa-ad-copy-asset-review"
+      ]
+    },
+    {
+      "title": "Budget & Growth",
+      "skills": [
+        "orphex-bid-strategy-learning-review",
+        "orphex-budget-change-proposal",
+        "orphex-budget-pacing-forecast",
+        "orphex-campaign-budget-reallocator",
+        "orphex-customer-cohort-ltv-review",
+        "orphex-product-profitability-review"
+      ]
+    },
+    {
+      "title": "Measurement & Data Quality",
+      "skills": [
+        "orphex-conversion-tracking-health-check",
+        "orphex-lead-quality-crm-feedback-review",
+        "orphex-measurement-consistency-check"
+      ]
+    },
+    {
+      "title": "Conversion & Experiments",
+      "skills": [
+        "orphex-experiment-planner",
+        "orphex-experiment-result-reviewer",
+        "orphex-landing-conversion-review"
+      ]
+    }
+  ]
+}
