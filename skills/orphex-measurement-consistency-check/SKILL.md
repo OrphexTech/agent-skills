@@ -69,3 +69,5 @@ In a CSV copy, quote fields that need it and put `'` before any text cell starti
 - Inspect [the complete fictional input](assets/example-input.csv) with [its example output](references/example-output.md) when learning the output and calculation boundaries. Never use fictional values for a real account.
 
 State whether the result is complete, partial, or blocked for the requested decision. Link material findings to actual supplied rows/sources and separate observed metrics, hypotheses, and estimates. Lead with a short business conclusion, then evidence, uncertainty, and the next measurable check. A data export or installed skill does not authorize account changes.
+
+With Python 3, [the bundled calculator](scripts/marketing_math.py) joins files on a shared id: `python3 scripts/marketing_math.py join < request.json`, as the input contract shows. Without it, join by hand; do not report an uncomputed result as verified.
