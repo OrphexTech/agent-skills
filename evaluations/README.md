@@ -27,6 +27,16 @@ Representative requests often name the method under review, for example whether 
 
 Each adversarial case carries a `trap` object that stays outside the task: the naive answer for reviewers and `skillGuards`, the verbatim SKILL.md sentences that guard against the trap. Source tests require every guard to appear in that skill's SKILL.md, an input used by no other case, at least five skills, and no trap text in either prompt, the task files or the response schema. The cases were written from the instructions, not from observed native answers, and were first run on 2026-10-30, as reported below; gold values were checked with the bundled calculator where it applies. If an instruction is changed in response to these cases, they become iterated acceptance fixtures like the representative set, and a held-out comparison needs new cases.
 
+## Several files, natural selection and development cases
+
+Recorded on 2026-12-29 without a native run. A case may replace `inputCsv` with `inputFiles`, a list of named text files written beside `case-context.md`. `--selection natural` installs every skill for a skill-assisted run, names none in the prompt and asks for `selectedSkills`; the selection is reported under `selection` and never changes the file score. `--suite development` runs the two development cases each for budget pacing, search term cleaning and product profitability. `--case-dir DIRECTORY` reads cases from another directory, for both the runner and the grader. `--model ID` pins the requested model. Records keep the source commit, whether the tree was modified, and each input file hash. The scoring rules and the blinded review packet are described in [SCORING.md](SCORING.md).
+
+~~~sh
+npm run evaluate -- --runtime claude --mode skilled --suite development --selection natural --model MODEL_ID --cases all --output /tmp/orphex-dev-skilled
+npm run evaluate:grade -- /tmp/orphex-dev-skilled --blind /tmp/orphex-dev-review
+node evaluations/check_overlap.mjs
+~~~
+
 ## Run safely
 
 Requires an authenticated native runtime, Node.js 22 and an isolated local temporary directory. Codex uses the app-provided executable by default, ignores user configuration, uses an ephemeral session and native read-only sandbox. Claude uses restricted mode, project-only settings, empty strict MCP configuration, no persistent session, manual permissions with automatic denial of prompts, and only Read (baseline) or Read/Skill (skilled). Shell, code, writing, agent and network tools are explicitly denied. This is a restricted native tool surface, not an OS sandbox; every actual tool call and absolute canonical task read path is independently checked. Claude does not execute the optional calculator in this evaluation; Codex can execute it in its read-only sandbox.
