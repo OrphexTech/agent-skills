@@ -146,6 +146,8 @@ def pacing(data):
     if total_days <= 0 or elapsed <= 0 or elapsed > total_days:
         raise InputError("require 0 < elapsed_days <= period_days")
     remaining = total_days - elapsed
+    # An exhausted balance needs 0 per day; an overspent one has no daily target.
+    has_target = remaining and spent <= budget
     has_lower = data.get("future_daily_min") not in (None, "")
     has_upper = data.get("future_daily_max") not in (None, "")
     if has_lower != has_upper:
@@ -159,7 +161,8 @@ def pacing(data):
             "linear_projection": round_money(Decimal(spent) / elapsed * total_days),
             "scenario_min": round_money(Decimal(spent) + lower * 100 * remaining) if has_lower else None,
             "scenario_max": round_money(Decimal(spent) + upper * 100 * remaining) if has_upper else None,
-            "required_future_daily": round_money(Decimal(budget - spent) / remaining) if remaining else None,
+            "over_budget": max(spent - budget, 0) / 100,
+            "required_future_daily": round_money(Decimal(budget - spent) / remaining) if has_target else None,
             "scenario_status": "supplied-bounds" if has_lower else "unavailable-no-future-bounds",
             "assumption": "supplied future daily bounds; linear scenario is not a spend guarantee; actual spend can exceed remaining budget"}
 
