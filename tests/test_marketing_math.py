@@ -244,5 +244,194 @@ class MarketingMathTests(unittest.TestCase):
                 m.number(value, 'value')
 
 
+# Two fictional files on one key: campaign spend and an aggregated CRM export with one row per campaign and stage.
+def spend_file(rows=None, **changes):
+    rows = rows or [('A', 'Spring', 1000), ('B', 'Search', 600)]
+    return {'name': 'ads', 'one_row_per': ['campaign_id'], 'money': ['spend'], 'time_zone': 'UTC',
+            'rows': [{'campaign_id': item, 'campaign': name, 'currency': 'TRY', 'spend': spend} for item, name, spend in rows], **changes}
+
+
+def crm_file(rows=None, **changes):
+    rows = rows or [('A', 'lead', 80, None), ('A', 'won', 9, 4500), ('B', 'lead', 40, None), ('B', 'won', 6, 3000)]
+    return {'name': 'crm', 'one_row_per': ['campaign_id', 'stage'], 'counts': ['leads'], 'money': ['value'], 'time_zone': 'UTC',
+            'rows': [{'campaign_id': item, 'stage': stage, 'currency': 'TRY', 'leads': leads, 'value': value} for item, stage, leads, value in rows], **changes}
+
+
+def join(*files, key=('campaign_id',)):
+    return m.join({'key': list(key), 'files': list(files)})
+
+
+class JoinTests(unittest.TestCase):
+    def match(self, result, name, other):
+        return next(row for row in result['matches'] if (row['file'], row['in']) == (name, other))
+
+    def stop(self, result, text):
+        """A stopped join gives no combined figure and keeps each file's own totals."""
+        self.assertEqual(result['status'], 'stopped')
+        self.assertIn(text, ' '.join(row['reason'] for row in result['stopped_because']))
+        self.assertEqual([result[field] for field in ('rows', 'separate', 'matches', 'conflicts')], [[], [], [], []])
+        self.assertTrue(all(file['totals'] for file in result['files']))
+
+    def test_spend_matched_by_two_stages_is_counted_once(self):
+        result = join(spend_file([('A', 'Spring', 1000)]), crm_file([('A', 'lead', 80, None), ('A', 'won', 9, 4500)]))
+        self.assertEqual([(row['campaign_id'], row['spend']) for row in result['rows']], [('A', 1000)])
+        self.assertEqual([(row['stage'], row['leads'], row['value']) for row in result['separate']], [('lead', 80, None), ('won', 9, 4500)])
+        self.assertEqual(result['files'][0]['totals'], [{'currency': 'TRY', 'rows': 1, 'spend': 1000}])
+        self.assertEqual([(row['stage'], row['leads']) for row in result['files'][1]['totals']], [('lead', 80), ('won', 9)])
+
+    def test_stages_are_added_only_when_the_request_says_so(self):
+        days = {'name': 'daily', 'one_row_per': ['campaign_id', 'date'], 'money': ['spend'], 'rows': [{'campaign_id': 'A', 'date': '2026-10-0' + str(day), 'currency': 'TRY', 'spend': 100 * day} for day in (1, 2)]}
+        budget = {'name': 'budget', 'one_row_per': ['campaign_id'], 'money': ['period_budget'], 'rows': [{'campaign_id': 'A', 'currency': 'TRY', 'period_budget': 900, 'end_date': '2026-10-09'}]}
+        apart, added = join(budget, days), join(budget, {**days, 'add_over': ['date']})
+        self.assertEqual([(row['date'], row['spend']) for row in apart['separate']], [('2026-10-01', 100), ('2026-10-02', 200)])
+        self.assertNotIn('spend', apart['rows'][0])
+        self.assertEqual((added['separate'], added['rows']), ([], [{'campaign_id': 'A', 'missing_from': [], 'currency': 'TRY', 'period_budget': 900, 'end_date': '2026-10-09', 'spend': 300}]))
+
+    def test_match_rate_both_ways_with_unmatched_rows_and_amounts(self):
+        leads = {'name': 'leads', 'one_row_per': ['lead_id'], 'counts': [], 'rows': [{'lead_id': 'l%03d' % number, 'campaign_id': 'A'} for number in range(100)]}
+        crm = {'name': 'crm', 'one_row_per': ['lead_id'], 'money': ['value'], 'rows': [{'lead_id': 'l%03d' % number, 'currency': 'TRY', 'value': 10} for number in range(20, 103)]}
+        result = join(leads, crm, key=['lead_id'])
+        there, back = self.match(result, 'leads', 'crm'), self.match(result, 'crm', 'leads')
+        self.assertEqual((there['rows'], there['matched_rows'], there['matched_row_share'], len(there['unmatched'])), (100, 80, 0.8, 20))
+        self.assertEqual((back['rows'], back['matched_rows'], back['matched_totals'], back['unmatched_totals']), (83, 80, [{'currency': 'TRY', 'rows': 80, 'value': 800}], [{'currency': 'TRY', 'rows': 3, 'value': 30}]))
+        self.assertEqual([row['lead_id'] for row in back['unmatched']], ['l100', 'l101', 'l102'])
+
+    def test_repeated_blank_or_absent_key_stops_the_join_and_keeps_each_file(self):
+        self.stop(join(spend_file([('A', 'Spring', 1000), ('A', 'Spring', 250)]), crm_file()), 'more than one row for the same campaign_id: [{"campaign_id": "A"}]')
+        self.stop(join(spend_file(), crm_file([('A', 'won', 9, 1), ('A', 'won', 8, 1)])), 'more than one row for the same campaign_id, stage')
+        self.stop(join(spend_file([('A', 'Spring', 1000), (' ', 'Search', 600)]), crm_file()), '1 rows have no campaign_id')
+        self.stop(join(spend_file(), crm_file([(None, 'won', 9, 1)])), 'no row has a value for campaign_id')
+        self.stop(join(spend_file(), crm_file([('111', 'won', 9, 1)])), 'no campaign_id of this file occurs in another file')
+        stopped = join(spend_file([('A', 'Spring', 1000), ('A', 'Spring', 250)]), crm_file())
+        self.assertEqual(stopped['files'][0]['totals'], [{'currency': 'TRY', 'rows': 2, 'spend': 1250}])
+
+    def test_rows_that_belong_to_no_id_stay_their_own_line_when_confirmed(self):
+        result = join(spend_file([('A', 'Spring', 1000), (None, None, 200)], rows_without_id='own-line'), crm_file())
+        self.assertEqual(result['files'][0]['rows_without_id'], [{'currency': 'TRY', 'rows': 1, 'spend': 200}])
+        self.assertEqual(result['files'][0]['totals'], [{'currency': 'TRY', 'rows': 2, 'spend': 1200}])
+        self.assertEqual([(row['campaign_id'], row['spend']) for row in result['rows']], [('A', 1000), ('B', None)])
+        self.assertEqual(self.match(result, 'ads', 'crm')['matched_row_share'], 0.5)
+
+    def test_a_changed_name_keeps_its_id_and_one_name_with_two_ids_stays_two(self):
+        named = crm_file()
+        for row in named['rows']:
+            row['campaign'] = {'A': 'Spring 2026', 'B': 'Search'}[row['campaign_id']]
+        result = join(spend_file(), named)
+        self.assertEqual(result['names'], {'renamed': [{'campaign_id': 'A', 'campaign': ['Spring', 'Spring 2026']}], 'same_name': []})
+        self.assertEqual([(row['campaign_id'], row['campaign'], row['spend']) for row in result['rows']], [('A', 'Spring', 1000), ('B', 'Search', 600)])
+        twins = join(spend_file([('A', 'Brand', 1000), ('B', 'Brand', 600)]), crm_file())
+        self.assertEqual([(row['campaign_id'], row['spend']) for row in twins['rows']], [('A', 1000), ('B', 600)])
+        self.assertEqual(twins['names']['same_name'], [{'campaign': 'Brand', 'campaign_id': ['A', 'B']}])
+
+    def test_a_name_is_a_key_only_without_an_id_and_only_for_one_entity(self):
+        by_name = {'name': 'crm', 'one_row_per': ['campaign'], 'counts': ['won'], 'rows': [{'campaign': 'Brand', 'won': 9}]}
+        ads = lambda rows: spend_file(rows, one_row_per=['campaign_id', 'campaign'], add_over=['campaign_id'])
+        self.stop(join(ads([('A', 'Brand', 1000), ('B', 'Brand', 600)]), by_name, key=['campaign']), 'one campaign name stands for more than one campaign_id')
+        self.assertEqual(join(ads([('A', 'Brand', 1000), ('B', 'Search', 600)]), by_name, key=['campaign'])['rows'][0], {'campaign': 'Brand', 'missing_from': [], 'currency': 'TRY', 'spend': 1000, 'won': 9})
+        by_name['rows'][0]['campaign_id'] = 'A'
+        self.stop(join(ads([('A', 'Brand', 1000)]), by_name, key=['campaign']), 'every file has campaign_id; join on it')
+
+    def test_a_date_key_needs_one_time_zone_and_date_basis(self):
+        def day(name, zone, basis, field='date', value='2026-10-01'):
+            return {'name': name, 'one_row_per': [field], 'counts': ['orders'], 'time_zone': zone, 'date_basis': basis, 'rows': [{field: value, 'orders': 5}]}
+        self.assertEqual(join(day('ads', 'UTC', 'order'), day('crm', 'utc', 'order'), key=['date'])['status'], 'joined')
+        self.stop(join(day('ads', 'UTC', 'order'), day('crm', 'Europe/Istanbul', 'order'), key=['date']), 'one stated time_zone')
+        self.stop(join(day('ads', 'UTC', 'order'), day('crm', None, 'order'), key=['date']), 'one stated time_zone')
+        self.stop(join(day('ads', None, 'order'), day('crm', None, 'order'), key=['date']), 'one stated time_zone')
+        self.stop(join(day('ads', 'UTC', 'click'), day('crm', 'UTC', 'order'), key=['date']), 'one stated date_basis')
+        for value in ('2026-10-01', '01.10.2026', '1 Oct 2026', '2026-10-01T22:40:00Z'):
+            self.stop(join(day('ads', 'UTC', 'order', 'order_day', value), day('crm', 'Europe/Istanbul', 'order', 'order_day', value), key=['order_day']), 'one stated time_zone')
+        without_date = join(spend_file(), crm_file(time_zone='Europe/Istanbul'))
+        self.assertEqual((without_date['status'], without_date['definitions_differ']), ('joined', {'time_zone': {'ads': 'UTC', 'crm': 'Europe/Istanbul'}}))
+        self.assertEqual(without_date['files'][0]['not_stated'], ['period', 'date_basis', 'event'])
+
+    def test_a_key_of_several_fields_is_compared_whole(self):
+        def terms(name, amount, *rows):
+            return {'name': name, 'one_row_per': ['query', 'ad_group_id'], 'counts': [amount], 'rows': [{'query': query, 'ad_group_id': group, 'ad_group': 'General', amount: value} for query, group, value in rows]}
+        key = ['query', 'ad_group_id']
+        # A query can look like a date without making the key a date, and typed ids may be numbers or carry spaces.
+        result = join(terms('terms', 'clicks', ('2026-10-01', 1, 9), ('planner', 2, 4)), terms('sales', 'conversions', ('2026-10-01', ' 1 ', 3), ('planner', '3', 1)), key=key)
+        self.assertEqual([(row['query'], row['ad_group_id'], row['clicks'], row['conversions']) for row in result['rows']], [('2026-10-01', '1', 9, 3), ('planner', '2', 4, None), ('planner', '3', None, 1)])
+        self.assertEqual(result['names'], {'renamed': [], 'same_name': [{'ad_group': 'General', 'ad_group_id': ['2', '3']}]})
+        self.stop(join(terms('terms', 'clicks', ('planner', None, 9), ('planner', 2, 4)), terms('sales', 'conversions', ('planner', 2, 3)), key=key), '1 rows have no query, ad_group_id')
+
+    def test_a_blank_never_overwrites_and_two_values_are_never_chosen_between(self):
+        def product(name, **values):
+            return {'name': name, 'one_row_per': ['product_id'], 'money': list(values), 'rows': [{'product_id': 's1', 'currency': 'EUR', **values}]}
+        result = join(product('sales', gross_revenue=100, cost_of_goods=None), product('costs', cost_of_goods=40, gross_revenue=''), key=['product_id'])
+        self.assertEqual(result['rows'], [{'product_id': 's1', 'missing_from': [], 'currency': 'EUR', 'gross_revenue': 100, 'cost_of_goods': 40}])
+        clash = join(product('sales', gross_revenue=100), product('ledger', gross_revenue=90), key=['product_id'])
+        self.assertIsNone(clash['rows'][0]['gross_revenue'])
+        self.assertEqual(clash['conflicts'], [{'product_id': 's1', 'field': 'gross_revenue', 'values': {'sales': 100, 'ledger': 90}}])
+
+    def test_currencies_are_never_added_or_assumed(self):
+        other = crm_file([('A', 'won', 9, 4500)], one_row_per=['campaign_id'])
+        other['rows'][0]['currency'] = 'EUR'
+        mixed = join(spend_file(), other)
+        self.assertIsNone(mixed['rows'][0]['currency'])
+        self.assertEqual(mixed['conflicts'], [{'campaign_id': 'A', 'field': 'currency', 'values': {'ads': 'TRY', 'crm': 'EUR'}}])
+        other['rows'][0]['currency'] = None
+        unknown = join(spend_file(), other)
+        self.assertEqual((unknown['rows'][0]['currency'], unknown['files'][1]['not_stated'][-1]), (None, 'currency'))
+        two = spend_file([('A', 'Spring', 1000), ('A', 'Spring', 50)], one_row_per=['campaign_id', 'site'], add_over=['site'])
+        two['rows'][1].update(currency='EUR', site='x')
+        inside = join(two, crm_file())
+        self.assertEqual((inside['rows'][0]['currency'], inside['rows'][0]['spend']), (None, None))
+        self.assertEqual([(row['currency'], row['spend']) for row in inside['files'][0]['totals']], [('TRY', 1000), ('EUR', 50)])
+
+    def test_incomplete_rows_and_unusable_requests_are_refused(self):
+        self.assertEqual(join(spend_file(row_counts={'read': 2, 'excluded': 1, 'unmatched': 0}), crm_file())['status'], 'joined')
+        for counts in [{'read': 3, 'excluded': 0, 'unmatched': 0}, {'read': 2, 'excluded': 0, 'unmatched': 1}]:
+            self.stop(join(spend_file(row_counts=counts), crm_file()), 'its rows are not the complete file')
+        bad = [spend_file(one_row_per=None), spend_file(money='spend'), spend_file(money=['campaign_id']), spend_file(add_over=['campaign_id']), spend_file(one_row_per=['campaign_id', 'line']), spend_file(name='crm'),
+               spend_file(rows_without_id='drop'), {key: value for key, value in spend_file().items() if key != 'money'}]
+        for file in bad:
+            with self.assertRaises(m.InputError, msg=file):
+                join(file, crm_file())
+        for request in [{'files': [spend_file(), crm_file()]}, {'key': [], 'files': [spend_file(), crm_file()]}, {'key': ['campaign_id'], 'files': [spend_file()]}]:
+            with self.assertRaises(m.InputError):
+                m.join(request)
+
+
+class OrderCheckTests(unittest.TestCase):
+    def leads(self, measure, *rows):
+        return m.order_check({'measure': measure, 'rows': [dict(zip(['id', 'all', 'linked', 'outcomes', 'cost', 'currency'], [*row, 'TRY'])) for row in rows]})
+
+    def test_undetermined_records_stay_visible_and_can_keep_an_order_open(self):
+        result = self.leads('outcome-share', ('A', 100, 80, 40, 1000), ('B', 100, 95, 50, 1000))
+        self.assertEqual([(row['linked_share'], row['undetermined'], row['lowest'], row['highest']) for row in result['rows']], [(0.8, 20, 0.4, 0.6), (0.95, 5, 0.5, 0.55)])
+        self.assertEqual((result['status'], result['order'], result['rows'][0]['order_open_with']), ('open', None, ['B']))
+        self.assertEqual(self.leads('outcome-share', ('A', 100, 80, 40, 1000))['rows'][0]['undetermined'], 20)
+
+    def test_an_order_that_survives_the_worst_case_is_settled_and_the_rest_is_not(self):
+        result = self.leads('outcome-share', ('A', 100, 80, 10, 1000), ('B', 100, 90, 45, 1000), ('C', 100, 90, 40, 1000))
+        self.assertEqual((result['status'], result['order']), ('partly-settled', None))
+        self.assertEqual({row['id']: (row['certainly_ahead_of'], row['order_open_with']) for row in result['rows']}, {'A': ([], []), 'B': (['A'], ['C']), 'C': (['A'], ['B'])})
+        self.assertEqual(self.leads('outcome-share', ('A', 100, 80, 10, 1000), ('B', 100, 90, 45, 1000))['order'], ['B', 'A'])
+
+    def test_cost_per_outcome_uses_the_cheapest_case_and_has_no_limit_without_an_outcome(self):
+        result = self.leads('cost-per-outcome', ('A', 100, 80, 20, 1000), ('B', 50, 40, 0, 1500), ('C', 10, 10, 0, 90))
+        self.assertEqual([(row['lowest'], row['highest']) for row in result['rows']], [(25, 50), (150, None), (None, None)])
+        self.assertEqual((result['rows'][0]['certainly_ahead_of'], result['rows'][0]['order_open_with']), (['B'], ['C']))
+
+    def test_an_unplaced_amount_reverses_an_order_only_when_it_is_large_enough(self):
+        rows = [{'id': 's1', 'currency': 'TRY', 'amount': 500}, {'id': 's2', 'currency': 'TRY', 'amount': 350}]
+        self.assertEqual(m.order_check({'measure': 'amount', 'rows': rows, 'unplaced': -149})['order'], ['s1', 's2'])
+        for unplaced in (-150, 150, -200):
+            self.assertIsNone(m.order_check({'measure': 'amount', 'rows': rows, 'unplaced': unplaced})['order'], unplaced)
+        unknown = m.order_check({'measure': 'amount', 'rows': [*rows, {'id': 's3', 'currency': 'TRY', 'amount': None}]})
+        self.assertEqual((unknown['status'], unknown['rows'][0]['certainly_ahead_of'], unknown['rows'][0]['order_open_with']), ('partly-settled', ['s2'], ['s3']))
+
+    def test_counts_that_cannot_describe_one_population_are_refused(self):
+        for row in [('A', 80, 100, 40, 1000), ('A', 100, 80, 90, 1000), ('A', 100, None, 40, 1000)]:
+            with self.assertRaises(m.InputError):
+                self.leads('outcome-share', row)
+        with self.assertRaises(m.InputError):
+            self.leads('outcome-share', ('A', 100, 80, 40, 1000), ('A', 100, 80, 20, 1000))
+        for request in [{'measure': 'profit'}, {}, {'measure': 'outcome-share', 'unplaced': 5}, {'measure': 'amount', 'rows': [{'id': 'a', 'currency': 'TRY', 'amount': 1}, {'id': 'b', 'currency': 'EUR', 'amount': 1}]}]:
+            with self.assertRaises(m.InputError, msg=request):
+                m.order_check({'rows': [{'id': 'A', 'currency': 'TRY', 'all': 1, 'linked': 1, 'outcomes': 1}], **request})
+
+
 if __name__ == '__main__':
     unittest.main()

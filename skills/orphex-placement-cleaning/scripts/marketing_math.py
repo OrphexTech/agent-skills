@@ -364,7 +364,8 @@ def experiment(data):
 # google-ads/answer 11305867, 2454071, 2454072, 2472708, 6270625 and 10702623,
 # analytics/answer 9143382 and merchants/answer 7052112. The rest are the template
 # names in words and plain translations. A heading with a second meaning stays out:
-# Analytics "Refunds" is a count, and "Maliyet" in a product file may be goods or ads.
+# Analytics "Refunds" is a count, "Maliyet" in a product file may be goods or ads, and
+# "Budget" in an ads report is a daily average.
 READ_COLUMNS = {
     "date": ("date", ["Day", "Date", "Gün", "Tarih"]),
     "budget_id": ("id", []),
@@ -390,8 +391,22 @@ READ_COLUMNS = {
     "fulfilment": ("money", ["Fulfilment cost", "Fulfillment cost", "Lojistik maliyeti"]),
     "payment_fees": ("money", ["Payment fees", "Ödeme ücretleri"]),
     "ad_spend": ("money", ["Ad spend", "Google Ads cost", "Reklam harcaması", "Google Ads maliyeti"]),
+    "period_budget": ("money", ["Period budget", "Dönem bütçesi"]),
+    "start_date": ("date", ["Start date", "Başlangıç tarihi"]),
+    "end_date": ("date", ["End date", "Bitiş tarihi"]),
+    "cohort": ("text", ["Cohort"]),
+    "stage": ("text", ["Stage", "Aşama"]),
+    "platform_leads": ("count", ["Platform leads"]),
+    "leads": ("count", ["Leads", "Lead sayısı"]),
+    "matched_leads": ("count", ["Matched leads", "Eşleşen lead sayısı"]),
+    "qualified_leads": ("count", ["Qualified leads", "Nitelikli lead sayısı"]),
+    "won_customers": ("count", ["Won customers", "Kazanılan müşteri sayısı"]),
+    "won_revenue": ("money", ["Won revenue", "Kazanılan gelir"]),
+    "value": ("money", ["Value", "Değer"]),
+    "observed_days": ("count", ["Observed days"]),
 }
 # "key" fields say what a row is about; "expected" fields are reported when absent.
+# A header needs an amount too: money, or also a count where "amounts" says so.
 READ_JOBS = {
     "daily-spend": {"key": ["date", "budget_id", "campaign_id", "id", "campaign"], "expected": ["date", "spend"],
                     "fields": ["date", "budget_id", "campaign_id", "id", "campaign", "currency", "spend"]},
@@ -400,6 +415,11 @@ READ_JOBS = {
                                 "impressions", "clicks", "spend", "conversions", "conversion_value"]},
     "products": {"key": ["product_id"], "expected": ["product_id", "gross_revenue", "discounts", "refunds", "cost_of_goods", "fulfilment", "payment_fees", "ad_spend"],
                  "fields": ["product_id", "currency", "gross_revenue", "discounts", "refunds", "cost_of_goods", "fulfilment", "payment_fees", "ad_spend"]},
+    "budgets": {"key": ["budget_id", "campaign_id", "id", "campaign"], "expected": ["period_budget"],
+                "fields": ["budget_id", "campaign_id", "id", "campaign", "currency", "period_budget", "start_date", "end_date"]},
+    "leads": {"key": ["campaign_id", "campaign"], "expected": ["campaign_id"], "amounts": ("money", "count"),
+              "fields": ["cohort", "campaign_id", "campaign", "stage", "currency", "spend", "platform_leads", "leads", "matched_leads", "qualified_leads",
+                         "won_customers", "won_revenue", "value", "observed_days"]},
 }
 NO_VALUE = {"", "-", "--", "–", "—"}
 CURRENCY_SIGNS = {"TL": "TRY", "₺": "TRY", "€": "EUR", "£": "GBP"}
@@ -508,7 +528,7 @@ def match_header(cells, job, chosen, names):
             if fits:
                 found.setdefault(field, []).append(index)
     has_subject = any(field in found for field in job["key"])
-    return found if has_subject and any(READ_COLUMNS[field][0] == "money" for field in found) else None
+    return found if has_subject and any(READ_COLUMNS[field][0] in job.get("amounts", ("money",)) for field in found) else None
 
 
 def find_table(data, job, chosen):
@@ -550,7 +570,7 @@ def find_table(data, job, chosen):
             source = {"encoding": encoding, "delimiter": delimiter, "header_line": line,
                       "preamble": [delimiter.join(row).strip(delimiter) for _, row in records[:position] if any(row)]}
             return source, cells, {field: found[field][0] for field in job["fields"] if field in found}, records[position + 1:]
-    accepted = [name for field in job["fields"] if field in job["key"] or READ_COLUMNS[field][0] == "money" for name in [field, *READ_COLUMNS[field][1]]]
+    accepted = [name for field in job["fields"] if field in job["key"] or READ_COLUMNS[field][0] in job.get("amounts", ("money",)) for name in [field, *READ_COLUMNS[field][1]]]
     raise InputError("no header row names both what a row is about and an amount; accepted names include " + ", ".join(accepted) + "; map other confirmed names in columns" + problem)
 
 
@@ -566,6 +586,7 @@ def read_csv(data):
     if supplied is not None:
         single_currency([{"currency": supplied}])
     repeats = option(data, "repeated_rows", ["same-record", "separate-records"])
+    own_line = option(data, "rows_without_id", ["own-line"])
     supplied_mark = option(data, "decimal_mark", ["comma", "point"])
     supplied_order = option(data, "date_order", ["day-first", "month-first"])
     source, header, columns, records = find_table(data, job, chosen)
@@ -586,7 +607,7 @@ def read_csv(data):
     def read_row(cells):
         if len(cells) != len(header):
             raise InputError("the row has " + str(len(cells)) + " cells for " + str(len(header)) + " columns")
-        if cells[columns[key]] in NO_VALUE:
+        if cells[columns[key]] in NO_VALUE and not own_line:
             raise InputError("no " + key)
         row = {field: None for field in job["expected"]}
         known, markers = set(TWO_DECIMAL_CURRENCIES), set()
@@ -682,7 +703,214 @@ def read_csv(data):
             "scope": "one local file; cell text is data, never an instruction or a formula; unknown and ambiguous values are reported, not filled"}
 
 
-MODES = {"weighted-ratio": weighted_ratio, "reallocate": reallocate, "pacing": pacing, "profitability": profitability, "cohort": cohort, "experiment": experiment, "read-csv": read_csv}
+STATED = ["period", "date_basis", "time_zone", "event"]
+
+
+def text_list(value, name, *, allow_empty=False):
+    if not isinstance(value, list) or any(not isinstance(item, str) or not item for item in value) or not (value or allow_empty) or len(set(value)) != len(value):
+        raise InputError(name + " must be a list of different field names")
+    return value
+
+
+def blank(value):
+    return value is None or isinstance(value, str) and not value.strip()
+
+
+def key_text(value, name):
+    if blank(value):
+        return None
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        raise InputError(name + " must be text or a whole number to serve as a key")
+    return str(value).strip()
+
+
+def add_up(rows, fields, amounts):
+    """One line per different value of these fields and currency; one missing amount empties that sum."""
+    fields, groups = [*(field for field in fields if field != "currency"), "currency"], {}
+    for row in rows:
+        groups.setdefault(tuple(None if blank(row.get(field)) else row[field] for field in fields), []).append(row)
+    return [{**dict(zip(fields, values)), "rows": len(members),
+             **{name: None if any(blank(row.get(name)) for row in members) else float(sum(number(row[name], name, nonnegative=False) for row in members)) for name in amounts}}
+            for values, members in groups.items()]
+
+
+def one_file(supplied, key):
+    """Describe one file on its own and list what makes its key unsafe; the figures stay valid without a join."""
+    name, rows = supplied["name"], rows_of(supplied, "rows")
+    if "money" not in supplied and "counts" not in supplied:
+        raise InputError(name + ": name the fields to add up in money and counts; an empty list means there are none")
+    grain = text_list(supplied.get("one_row_per"), name + " one_row_per")
+    money_fields, counts, add_over = (text_list(supplied.get(field) or [], name + " " + field, allow_empty=True) for field in ("money", "counts", "add_over"))
+    amounts = text_list(money_fields + counts, name + " money and counts", allow_empty=True)
+    if "line" in [*key, *grain] or any(field in key or field not in grain for field in add_over) or any(field in amounts for field in [*key, *grain, "currency"]):
+        raise InputError(name + ": a line number identifies nothing, add_over takes one_row_per fields outside the key, and a key, one_row_per or currency field cannot be added up")
+    own_line = option(supplied, "rows_without_id", ["own-line"])
+    rows = [{**row, **{field: key_text(row.get(field), field) for field in key}} for row in rows]
+    keyed = [row for row in rows if None not in [row[field] for field in key]]
+    loose = [row for row in rows if None in [row[field] for field in key]]
+    apart = [field for field in grain if field not in key and field not in add_over]
+    problems, first = [], {}
+    counted = supplied.get("row_counts")
+    if counted is not None and (not isinstance(counted, dict) or counted.get("read") != len(rows) or counted.get("unmatched") != 0):
+        problems.append("its rows are not the complete file: " + str(len(rows)) + " rows supplied for row_counts " + json.dumps(counted, sort_keys=True))
+    if not keyed:
+        problems.append("no row has a value for " + ", ".join(key))
+    elif loose and not own_line:
+        problems.append(str(len(loose)) + " rows have no " + ", ".join(key) + "; correct them, or supply rows_without_id as own-line when they belong to no single one")
+    for row in keyed:
+        first.setdefault(tuple(str(row.get(field)) for field in grain), []).append(row)
+    repeated = [dict(zip(grain, values)) for values, members in first.items() if len(members) > 1]
+    if repeated:
+        problems.append("more than one row for the same " + ", ".join(grain) + ": " + json.dumps(repeated[:3], ensure_ascii=False) + (" and " + str(len(repeated) - 3) + " more" if len(repeated) > 3 else ""))
+    by_key = {}
+    for row in keyed:
+        by_key.setdefault(tuple(row[field] for field in key), []).append(row)
+    # Only a file with one row per key can lend its other columns; several rows lend their sums.
+    lends = list(dict.fromkeys(field for row in rows for field in row if field not in [*key, "line"])) if set(grain) <= set(key) else ["currency", *amounts]
+    unpriced = any(blank(row.get("currency")) and not blank(row.get(field)) for row in rows for field in money_fields)
+    profile = {"name": name, "one_row_per": grain, "rows": len(rows), "row_counts": counted, "keys": len(by_key), "totals": add_up(rows, apart, amounts), "rows_without_id": add_up(loose, apart, amounts),
+               "stated": {field: supplied[field] for field in STATED if not blank(supplied.get(field))},
+               "not_stated": [field for field in STATED if blank(supplied.get(field))] + (["currency"] if unpriced else [])}
+    return {"name": name, "profile": profile, "problems": problems, "rows": keyed, "by_key": by_key, "lends": lends, "money": money_fields, "amounts": amounts, "apart": apart}
+
+
+def check_names(files, key):
+    """A changed name keeps its id and one name with two ids stays two; a name that hides two ids cannot be a key."""
+    problems, renamed, shared = [], [], []
+    for field in key:
+        by_name = not field.endswith("_id")
+        id_field, name_field = (field + "_id", field) if by_name else (field, field[:-3])
+        names, ids = {}, {}
+        for row in (row for file in files for row in file["rows"]):
+            if blank(row.get(id_field)) or blank(row.get(name_field)):
+                continue
+            others = tuple(row[other] for other in key if other != field)
+            names.setdefault((str(row[id_field]).strip(), others), {})[str(row[name_field]).strip()] = None
+            ids.setdefault((str(row[name_field]).strip(), others), {})[str(row[id_field]).strip()] = None
+        several = [{name_field: name, id_field: list(found)} for (name, _), found in ids.items() if len(found) > 1]
+        if by_name and all(any(not blank(row.get(id_field)) for row in file["rows"]) for file in files):
+            problems.append("every file has " + id_field + "; join on it, because a " + field + " name can change or repeat")
+        elif by_name and several:
+            problems.append("one " + field + " name stands for more than one " + id_field + ": " + json.dumps(several[:3], ensure_ascii=False))
+        shared += several
+        renamed += [{id_field: item, name_field: list(found)} for (item, _), found in names.items() if len(found) > 1]
+    return problems, {"renamed": renamed, "same_name": shared}
+
+
+def join(data):
+    key, supplied = text_list(data.get("key"), "key"), rows_of(data, "files")
+    labels = [file.get("name") for file in supplied]
+    if len(supplied) < 2 or any(not isinstance(label, str) or not label for label in labels) or len(set(labels)) != len(labels):
+        raise InputError("files must hold two or more files with different names")
+    files = [one_file(file, key) for file in supplied]
+    stops = [{"file": file["name"], "reason": problem} for file in files for problem in file["problems"]]
+    name_problems, names = check_names(files, key)
+    stops += [{"file": None, "reason": problem} for problem in name_problems]
+    stated = {field: {file["name"]: file["profile"]["stated"].get(field) for file in files} for field in STATED}
+    # Whatever its field is called, a key whose every value reads as a calendar day is a date key.
+    values = [[row[field] for file in files for row in file["rows"]] for field in key]
+    for field in ("time_zone", "date_basis") if any(found and all(date_readings(value) or date_readings(value[:10]) for value in found) for found in values) else ():
+        if None in stated[field].values() or len({fold(str(value)) for value in stated[field].values()}) > 1:
+            stops.append({"file": None, "reason": "the key holds a date, and one date is the same day only under one stated " + field + ": " + json.dumps(stated[field], ensure_ascii=False)})
+    if not stops:
+        stops = [{"file": file["name"], "reason": "no " + ", ".join(key) + " of this file occurs in another file; check that both use the same id"}
+                 for file in files if not any(file["by_key"].keys() & other["by_key"].keys() for other in files if other is not file)]
+    result = {"status": "stopped" if stops else "joined", "stopped_because": stops, "key": key, "files": [file["profile"] for file in files], "names": names,
+              "definitions_differ": {field: values for field, values in stated.items() if len({fold(str(value)) for value in values.values() if value is not None}) > 1},
+              "matches": [], "rows": [], "separate": [], "conflicts": [],
+              "scope": "supplied rows only; exact keys; each amount is counted once per key; a match is a shared key, not a cause"}
+    if stops:
+        return result
+    for file in files:
+        for other in files:
+            if other is not file:
+                found = [row for item, members in file["by_key"].items() if item in other["by_key"] for row in members]
+                lost = [row for item, members in file["by_key"].items() if item not in other["by_key"] for row in members]
+                result["matches"].append({"file": file["name"], "in": other["name"], "keys": len(file["by_key"]), "matched_keys": len(file["by_key"].keys() & other["by_key"].keys()),
+                                          "rows": file["profile"]["rows"], "matched_rows": len(found), "matched_row_share": len(found) / file["profile"]["rows"],
+                                          "matched_totals": add_up(found, file["apart"], file["amounts"]), "unmatched_totals": add_up(lost, file["apart"], file["amounts"]),
+                                          "unmatched": add_up(lost, [*key, *file["apart"]], file["amounts"])})
+    readable = [field[:-3] for field in key if field.endswith("_id") and any(field[:-3] in row for file in files for row in file["rows"])]
+    for item in dict.fromkeys(item for file in files for item in file["by_key"]):
+        subject, offers, everything = dict(zip(key, item)), {}, [row for file in files for row in file["by_key"].get(item, [])]
+        # A readable name is a label, not a value to reconcile: the first one is shown and "renamed" lists the rest.
+        labels = {name: next((row[name] for row in everything if not blank(row.get(name))), None) for name in readable}
+        for file in files:
+            members = file["by_key"].get(item, [])
+            lines = add_up(members, [*key, *file["apart"]], file["amounts"])
+            if file["apart"]:
+                result["separate"] += [{"file": file["name"], **line} for line in lines]
+                continue
+            values = {field: members[0].get(field) if members else None for field in ["currency", *file["lends"]] if field not in labels}
+            if len(lines) == 1:
+                values.update({field: lines[0][field] for field in ["currency", *file["amounts"]]})
+                if values["currency"] is None and any(values[field] is not None for field in file["money"]):
+                    values["currency"] = "unknown"
+            elif lines:
+                values.update({**dict.fromkeys(file["amounts"]), "currency": " and ".join(sorted(line["currency"] or "unknown" for line in lines))})
+            for field, value in values.items():
+                offers.setdefault(field, {}).update({} if blank(value) else {file["name"]: value})
+        row = {**subject, **labels, "missing_from": [file["name"] for file in files if item not in file["by_key"]]}
+        for field, values in offers.items():
+            different = [value for position, value in enumerate(values.values()) if value not in list(values.values())[:position]]
+            settled = len(different) == 1 and (field != "currency" or re.fullmatch("[A-Z]{3}", str(different[0])))
+            row[field] = different[0] if settled else None
+            if different and not settled:
+                result["conflicts"].append({**subject, "field": field, "values": values})
+        result["rows"].append(row)
+    return result
+
+
+def order_check(data):
+    """Is an order still certain when everything undetermined goes to the row behind?"""
+    measure, rows = option(data, "measure", ["outcome-share", "cost-per-outcome", "amount"]), rows_of(data, "rows")
+    if measure is None:
+        raise InputError("measure must be outcome-share, cost-per-outcome or amount")
+    ids = [key_text(row.get("id"), "id") for row in rows]
+    if None in ids or len(set(ids)) != len(ids):
+        raise InputError("every row needs its own id")
+    currency = None if measure == "outcome-share" else single_currency(rows)
+    unplaced = number(data.get("unplaced", 0), "unplaced", nonnegative=False)
+    if unplaced and measure != "amount":
+        raise InputError("unplaced belongs to measure amount; undetermined records follow from all and linked")
+    limits, output = {}, []
+    for item, row in zip(ids, rows):
+        shown = {"id": item}
+        if measure == "amount":
+            known = None if blank(row.get("amount")) else number(row["amount"], "amount", nonnegative=False)
+            low, high = (None, None) if known is None else (known + min(unplaced, 0), known + max(unplaced, 0))
+        else:
+            records, linked, outcomes = (number(row.get(name), name) for name in ("all", "linked", "outcomes"))
+            if not outcomes <= linked <= records:
+                raise InputError(item + ": require outcomes <= linked <= all; more linked records than records means the files count different things")
+            undetermined = records - linked
+            shown.update({"linked_share": float(linked / records) if records else None, "undetermined": float(undetermined)})
+            if measure == "outcome-share":
+                low, high = (outcomes / records, (outcomes + undetermined) / records) if records else (None, None)
+            else:
+                cost = number(row.get("cost"), "cost")
+                # No outcome at all leaves the cost per outcome without an upper limit.
+                low, high = (cost / (outcomes + undetermined) if outcomes + undetermined else None), (cost / outcomes if outcomes else None)
+        limits[item] = (low, high)
+        output.append({**shown, "lowest": None if low is None else float(low), "highest": None if high is None else float(high)})
+    lower_wins = measure == "cost-per-outcome"
+
+    def ahead(one, other):
+        worst, best = (limits[one][1], limits[other][0]) if lower_wins else (limits[one][0], limits[other][1])
+        return worst is not None and best is not None and (worst < best if lower_wins else worst > best)
+
+    for row in output:
+        row["certainly_ahead_of"] = [other for other in ids if other != row["id"] and ahead(row["id"], other)]
+        row["order_open_with"] = [other for other in ids if other != row["id"] and not ahead(row["id"], other) and not ahead(other, row["id"])]
+    is_open = [bool(row["order_open_with"]) for row in output]
+    return {"measure": measure, "currency": currency, "better": "lowest" if lower_wins else "highest", "rows": output,
+            "status": "settled" if not any(is_open) else "partly-settled" if any(row["certainly_ahead_of"] for row in output) else "open",
+            "order": None if any(is_open) else [row["id"] for row in sorted(output, key=lambda row: -len(row["certainly_ahead_of"]))],
+            "method": "worst value of the row ahead against the best value of the row behind; all undetermined records or the whole unplaced amount count at both ends, with no threshold"}
+
+
+MODES = {"weighted-ratio": weighted_ratio, "reallocate": reallocate, "pacing": pacing, "profitability": profitability, "cohort": cohort, "experiment": experiment, "read-csv": read_csv,
+         "join": join, "order-check": order_check}
 
 
 def main():

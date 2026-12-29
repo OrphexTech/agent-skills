@@ -134,6 +134,58 @@ class ReadCsvTests(unittest.TestCase):
         self.assertEqual([(row['id'], row['contribution_after_ads']) for row in calculated['products']], [('sku-a', 1500), ('sku-b', -250)])
         self.assertEqual(calculated, m.profitability({'products': [{**row, 'id': row['product_id']} for row in result['rows']]}))
 
+    # Budget and CRM files, and several files on one key
+
+    def test_budget_file_and_daily_spend_give_one_pacing_request_per_budget(self):
+        budgets = self.read('budgets', 'budget_id;Para birimi;Dönem bütçesi;Başlangıç tarihi;Bitiş tarihi\nb1;TRY;"9.000,00";01.11.2026;30.11.2026\nb2;TRY;"600,00";01.11.2026;30.11.2026\n', date_order='day-first')
+        self.assertEqual((self.counts(budgets), budgets['totals']['period_budget']['value']), ((2, 0, 0), 9600))
+        spend = self.read('daily-spend', 'date,budget_id,campaign_id,currency,spend\n2026-11-01,b1,c1,TRY,100.50\n2026-11-01,b1,c2,TRY,200.00\n2026-11-02,b1,c1,TRY,150.00\n2026-11-01,b3,c9,TRY,70.00\n')
+        result = m.join({'key': ['budget_id'], 'files': [
+            {'name': 'budgets.csv', 'rows': budgets['rows'], 'row_counts': budgets['row_counts'], 'one_row_per': ['budget_id'], 'money': ['period_budget']},
+            {'name': 'spend.csv', 'rows': spend['rows'], 'row_counts': spend['row_counts'], 'one_row_per': ['budget_id', 'campaign_id', 'date'], 'add_over': ['campaign_id', 'date'], 'money': ['spend']}]})
+        self.assertEqual([(row['budget_id'], row['period_budget'], row['start_date'], row['spend'], row['missing_from']) for row in result['rows']],
+                         [('b1', 9000, '2026-11-01', 450.5, []), ('b2', 600, '2026-11-01', None, ['spend.csv']), ('b3', None, None, 70, ['budgets.csv'])])
+        budget = result['rows'][0]
+        paced = m.pacing({'currency': budget['currency'], 'period_budget': budget['period_budget'], 'period_start': budget['start_date'], 'period_end': budget['end_date'], 'last_complete_day': '2026-11-02',
+                          'daily_spend': [row for row in spend['rows'] if row['budget_id'] == budget['budget_id']]})
+        self.assertEqual((paced['spent'], paced['remaining_budget']), (450.5, 8549.5))
+
+    def test_a_daily_average_budget_is_not_read_as_a_period_budget(self):
+        with self.assertRaisesRegex(m.InputError, 'no header row'):
+            self.read('budgets', 'Campaign ID,Currency,Budget\nc1,USD,50.00\n')
+
+    def test_crm_stages_need_no_money_column_and_personal_columns_stay_unmapped(self):
+        result = self.read('leads', 'Kampanya kimliği;Aşama;Lead sayısı;Contact e-mail\nc1;Lead;80;\nc1;Kazanıldı;9;\nToplam;;89;\n')
+        self.assertEqual((self.counts(result), result['unmapped_columns']), ((2, 1, 0), ['Contact e-mail']))
+        self.assertEqual([(row['campaign_id'], row['stage'], row['leads'], row['currency']) for row in result['rows']], [('c1', 'Lead', 80, None), ('c1', 'Kazanıldı', 9, None)])
+        self.assertEqual(result['totals'], {})
+        with self.assertRaisesRegex(m.InputError, 'no header row'):
+            self.read('search-terms', 'Search term,Clicks\nplanner,80\n')
+
+    def test_the_lead_quality_template_can_be_read(self):
+        folder = SOURCE.parents[1] / 'skills/orphex-lead-quality-crm-feedback-review/assets'
+        result = self.read('leads', (folder / 'example-input.csv').read_text(encoding='utf-8'))
+        self.assertEqual((self.counts(result), result['unmapped_columns'], result['missing_columns']), ((2, 0, 0), [], []))
+        self.assertEqual((result['totals']['spend']['value'], result['totals']['won_revenue']['value']), (2000, 17000))
+
+    def test_ads_without_a_product_are_read_only_on_request_and_stay_unallocated(self):
+        ads = 'product_id,currency,ad_spend\ns1,EUR,120.00\ns2,EUR,80.00\n,EUR,35.50\n'
+        before = self.read('products', ads)
+        self.assertEqual((before['unmatched'][0]['reason'], before['totals']['ad_spend']['value']), ('no product_id', None))
+        after = self.read('products', ads, rows_without_id='own-line')
+        self.assertEqual((self.counts(after), after['totals']['ad_spend']['value'], after['rows'][2]['product_id']), ((3, 0, 0), 235.5, None))
+        ledger = ['gross_revenue', 'discounts', 'refunds', 'cost_of_goods', 'fulfilment', 'payment_fees']
+        sales = self.read('products', 'product_id,currency,gross_revenue,discounts,refunds,fulfilment,payment_fees\ns1,EUR,900.00,0.00,100.00,50.00,20.00\ns2,EUR,400.00,0.00,0.00,30.00,10.00\n')
+        costs = self.read('products', 'product_id,currency,cost_of_goods\ns1,EUR,300.00\n')
+        files = [{'name': name, 'rows': read['rows'], 'row_counts': read['row_counts'], 'one_row_per': ['product_id'], 'money': money, **extra}
+                 for name, read, money, extra in [('sales', sales, ledger, {}), ('costs', costs, ['cost_of_goods'], {}), ('ads', after, ['ad_spend'], {'rows_without_id': 'own-line'})]]
+        joined = m.join({'key': ['product_id'], 'files': files})
+        self.assertEqual(joined['conflicts'], [])
+        result = m.profitability({'products': joined['rows'], 'source_totals': {'ad_spend': after['totals']['ad_spend']['value']}})
+        self.assertEqual([(row['id'], row['contribution_after_ads']) for row in result['products']], [('s1', 310), ('s2', None)])
+        self.assertEqual(result['missing_amounts'], [{'id': 's2', 'fields': ['cost_of_goods']}])
+        self.assertEqual((result['source_check']['ad_spend']['unallocated'], result['source_check']['ad_spend']['status']), (35.5, 'unallocated'))
+
     # Totals and currencies
 
     def test_total_row_is_not_added_twice_and_a_second_currency_removes_the_single_total(self):
@@ -285,7 +337,7 @@ class ReadCsvTests(unittest.TestCase):
         self.assertEqual([row['line'] for row in result['unmatched']], [5, 6])
 
     def test_bad_requests_fail_explicitly(self):
-        for options in [{'job': 'crm'}, {'path': None}, {'path': str(self.path) + '.missing'}, {'decimal_mark': ','}, {'date_order': 'dmy'}, {'currency': 'lira'}, {'repeated_rows': 'drop'}, {'encoding': 'no-such-code'}, {'columns': {'profit': 'Cost'}}, {'columns': {'spend': 'Absent'}}]:
+        for options in [{'job': 'crm'}, {'path': None}, {'path': str(self.path) + '.missing'}, {'decimal_mark': ','}, {'date_order': 'dmy'}, {'currency': 'lira'}, {'repeated_rows': 'drop'}, {'rows_without_id': 'drop'}, {'encoding': 'no-such-code'}, {'columns': {'profit': 'Cost'}}, {'columns': {'spend': 'Absent'}}]:
             self.path.write_text('Date,Cost\n2026-10-24,1.50\n')
             with self.assertRaises(m.InputError, msg=options):
                 m.read_csv({'job': 'daily-spend', 'path': str(self.path), **options})
