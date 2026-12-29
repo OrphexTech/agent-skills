@@ -29,6 +29,8 @@ Every skill carries a `## With an Orphex connection` section before its first me
 
 Use task-specific progressive disclosure. Avoid duplicating large references in the main instructions. Keep baseline and skill-assisted evaluation inputs outside skill folders and different from worked package examples so correctness cannot be inferred by replaying an answer.
 
+Every skill also carries an identical `## Keep the decision and reuse it` section before its official references or portable inputs (enforced by `tests/decision_record.test.mjs`). It lives in `SKILL.md` because each installed folder stands alone and the allowlist takes no shared file. It defines the portable record (`status`, `stable_id`, `source`, `period`, `decision`, `basis`, `uncertainty`, `owner`, `check_date`), the four states used when a new file meets an earlier record, and CSV formula protection. It works as instructions alone, without Python or a connection. Keep skill-specific columns in the skill's own output section. The worked four-state example is in the Merchant Feed Health Check example output.
+
 ## Manifest and discovery
 
 The strict schema is `schemas/manifest.schema.json` with `schemaVersion: 2`. Every skill declares the existing title/description/outcome/tags/lifecycle/requirements/related fields plus `platforms`, `businessTypes`, `useWhen`, `inputs` and `example`. Unknown fields, wrong types, duplicate input names and unsupported enum values fail validation.
