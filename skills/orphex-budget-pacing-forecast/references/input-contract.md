@@ -28,11 +28,33 @@ Use this context only with assets/example-input.csv; these facts are not account
 
 ## Reading an exported CSV
 
-With Python 3, one raw export can be read without retyping it into the template. Send JSON with `job` set to `daily-spend` and `path` set to the local file, and run `python3 scripts/marketing_math.py read-csv < request.json`. The reader finds the header row below a report title, accepts comma, semicolon or tab separators in UTF-8 or UTF-16 text, and knows the template names and common English and Turkish headings such as `Day`/`Gün`, `Campaign ID`/`Kampanya kimliği` and `Cost`/`Maliyet`. It opens only that file and sends nothing.
+With Python 3, one raw export can be read without retyping it into the template. Send JSON with `job` set to `daily-spend` and `path` set to the local file, and run `python3 scripts/marketing_math.py read-csv < request.json`. The reader finds the header row below a report title, accepts comma, semicolon or tab separators in UTF-8 or UTF-16 text, and knows the template names and common English and Turkish headings such as `Day`/`Gün`, `Campaign ID`/`Kampanya kimliği` and `Cost`/`Maliyet`. It opens only that file and sends nothing. A budget file is read the same way with `job` set to `budgets`; `Budget` in an ads report is a daily average, so it is not read as `period_budget`.
 
 It reports what it cannot settle instead of guessing. Ask the user, then rerun with the matching option: `decimal_mark` (`comma` or `point`), `date_order` (`day-first` or `month-first`), `currency` for amounts that name none, `repeated_rows` (`same-record` or `separate-records`), `encoding`, or `columns` to map a field to a confirmed heading for this run only, for example `{"spend": "Net media"}`.
 
 Report the read, excluded and unmatched row counts with their reasons, and the missing and unmapped columns. A total has a `value` only when every row was read or excluded with a reason, every amount is present and one currency is known; otherwise `withheld_because` says why and `by_currency` holds only the known part. `missing_days` lists the gaps between the first and last date read. Such a day is unknown, not zero: a Google Ads Report Editor download can leave out rows with zero clicks or impressions. The reader does not know the reporting cutoff: take it, the budget and the period from the user, and pass the `rows` on as `daily_spend` below once no row is unmatched.
+
+## Joining several files
+
+Budgets and spend often arrive as two files. Read each one on its own, then send their `rows` together:
+
+~~~json
+{"key": ["budget_id"], "files": [
+  {"name": "budgets.csv", "one_row_per": ["budget_id"], "money": ["period_budget"], "time_zone": "UTC",
+   "rows": [{"budget_id": "b1", "currency": "USD", "period_budget": 900, "start_date": "2026-09-01", "end_date": "2026-09-30"}]},
+  {"name": "spend.csv", "one_row_per": ["budget_id", "campaign_id", "date"], "add_over": ["campaign_id", "date"], "money": ["spend"], "time_zone": "UTC",
+   "rows": [{"budget_id": "b1", "campaign_id": "c1", "date": "2026-09-01", "currency": "USD", "spend": 20},
+            {"budget_id": "b1", "campaign_id": "c2", "date": "2026-09-01", "currency": "USD", "spend": 15},
+            {"budget_id": "b7", "campaign_id": "c9", "date": "2026-09-01", "currency": "USD", "spend": 5}]}]}
+~~~
+
+Run `python3 scripts/marketing_math.py join < request.json`; it opens no file. `key` names the fields the files share. Each file states `one_row_per`, the fields that together name one of its rows, and `money` and `counts`, the fields to add up. `add_over` lists the `one_row_per` fields whose rows may be added, such as days of spend; any other one, such as a CRM stage, keeps its own line in `separate`, because stages overlap. Pass `row_counts` from the reader, and `period`, `date_basis`, `time_zone` and `event` when known: `definitions_differ` and `not_stated` list what the files do not share or say. Do not divide or compare amounts of two files while their period, currency or event differs.
+
+`files` gives the rows and totals of each file. `matches` gives the match rate of each file in each other file, and the unmatched rows with their amounts. `rows` holds one line per key with each amount once, and `missing_from` names the files without that key. A blank never replaces a value; when two files give different values the field stays null and `conflicts` shows both. `names` lists an id whose name changed and a name that two ids share.
+
+`status` is `stopped`, with the reason, when a key is blank or repeats within `one_row_per`, a name stands for two ids or is used although every file has the id, a date key lacks one common time zone and date basis, no key matches, or rows are missing. Then report each file's own totals and ask for what repairs the key; do not retry with a looser one. When the user confirms that some spend belongs to no budget, set `rows_without_id` to `own-line` in the reader and in that file: they stay apart under `rows_without_id` and are matched to nothing. Here b1 keeps its 900 once beside 35 of spend, and 5 is spend whose budget is not in the file. Then send one `pacing` request per budget, with that budget's own spend rows as `daily_spend`.
+
+To check an order between budgets, send their balances to `order-check` as `rows` with `id`, `currency` and `amount`, `measure` set to `amount` and `unplaced` set to minus the spend without a budget. It gives each balance with none and with all of that spend, and an `order` only when it holds either way.
 
 ## Optional calculator mapping
 
