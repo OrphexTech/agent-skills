@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="265" viewBox="0 0 420 265" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<rect x="0.5" y="0.5" width="419" height="264" rx="8" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="20" y="34" font-size="17" font-weight="700" fill="#1f2328">sku-b (CSV data row 2)</text>
+<text x="32" y="78" font-size="15" font-weight="700" fill="#59636e">Looks healthy</text>
+<text x="32" y="101" font-size="15" font-weight="400" fill="#1f2328">Gross ROAS: 4.00</text>
+<rect x="20" y="52" width="4" height="63" fill="#59636e"/>
+<text x="32" y="159" font-size="15" font-weight="700" fill="#cf222e">After returns and costs</text>
+<text x="32" y="182" font-size="15" font-weight="400" fill="#1f2328">Net ROAS: 3.33 (break-even 4.00)</text>
+<text x="32" y="205" font-size="15" font-weight="400" fill="#1f2328">Contribution after ads: −USD 250</text>
+<rect x="20" y="133" width="4" height="86" fill="#cf222e"/>
+<text x="20" y="247" font-size="13" font-weight="400" fill="#59636e">Fictional data. Contribution, not net profit.</text>
+</svg>

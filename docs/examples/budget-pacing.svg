@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="288" viewBox="0 0 420 288" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<rect x="0.5" y="0.5" width="419" height="287" rx="8" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="20" y="34" font-size="17" font-weight="700" fill="#1f2328">USD 30,000 for September, 12 days complete</text>
+<text x="32" y="78" font-size="15" font-weight="700" fill="#0969da">Balance and daily target</text>
+<text x="32" y="101" font-size="15" font-weight="400" fill="#1f2328">Spent: USD 12,000</text>
+<text x="32" y="124" font-size="15" font-weight="400" fill="#1f2328">Left: USD 18,000 over 18 days</text>
+<text x="32" y="147" font-size="15" font-weight="400" fill="#1f2328">Daily target: USD 1,000</text>
+<rect x="20" y="52" width="4" height="109" fill="#0969da"/>
+<text x="32" y="205" font-size="15" font-weight="700" fill="#59636e">If future days spend USD 800 to 1,200</text>
+<text x="32" y="228" font-size="15" font-weight="400" fill="#1f2328">Period ends at USD 26,400 to 33,600</text>
+<rect x="20" y="179" width="4" height="63" fill="#59636e"/>
+<text x="20" y="270" font-size="13" font-weight="400" fill="#59636e">Fictional data. A scenario range, not a promise.</text>
+</svg>

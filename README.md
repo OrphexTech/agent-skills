@@ -1,8 +1,48 @@
 # Orphex Agent Skills
 
-Twenty-nine portable skills for reporting and diagnostics, campaign optimization, creative and messaging, budget and growth, measurement quality, and conversion experiments. The collection supports supplied marketing exports and business context; Orphex MCP is optional: when a connected Orphex connector reaches the workspace's Orphex data, skills with a matching read or guide use it before asking for exports, and fall back to supplied exports when it does not.
+Portable marketing analysis skills that work from your own exports. Try one on a fictional CSV below, or go to [all 29 skills](#start-with-a-task) and the [three starter bundles](#starter-bundles). Examples, formulas, full outputs and reruns on your next export are free.
 
-Browse the [public directory](https://mcp.orphex.co/skills). Each installed folder includes a CSV template, complete fictional input, input and business-context references, and a worked output. Relevant quantitative skills also include an optional offline Python 3 calculator. Examples are illustrative; they do not represent customer results.
+## Try one analysis
+
+Install the skill, attach the example CSV and ask the question. Use `--agent codex` for Codex. The pictures show each packaged worked example; your assistant's wording will differ. For the next period, attach a new export, or connect Orphex to read it for you.
+
+### How much can we still spend per day?
+
+> Using only the attached CSV: where does our September budget stand, and what is the daily target?
+
+![Fictional budget of USD 30,000: USD 12,000 spent after 12 days, USD 18,000 left over 18 days, daily target USD 1,000; scenario end between USD 26,400 and 33,600.](docs/examples/budget-pacing.svg)
+
+[Example CSV](https://github.com/OrphexTech/agent-skills/blob/v2.1.0/skills/orphex-budget-pacing-forecast/assets/example-input.csv) · [Full worked output](https://github.com/OrphexTech/agent-skills/blob/v2.1.0/skills/orphex-budget-pacing-forecast/references/example-output.md) · [Skill page](https://mcp.orphex.co/skills/orphex-budget-pacing-forecast) · [Skill folder](https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-budget-pacing-forecast)
+
+~~~sh
+npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-budget-pacing-forecast --agent claude-code
+~~~
+
+### Which search term can we exclude, and which must stay?
+
+> We sell paid budget software and a conversion is a demo. Using only the attached CSV, with no existing negatives: which queries are negative candidates and which are protected?
+
+![“free spreadsheet template”, data row 1: exact negative candidate, USD 90 spent, no demos. “acme budget software”, data row 2: protected, USD 200 spent, 10 demos.](docs/examples/negative-candidates.svg)
+
+[Example CSV](https://github.com/OrphexTech/agent-skills/blob/v2.1.0/skills/orphex-search-term-cleaning/assets/example-input.csv) · [Full worked output](https://github.com/OrphexTech/agent-skills/blob/v2.1.0/skills/orphex-search-term-cleaning/references/example-output.md) · [Skill page](https://mcp.orphex.co/skills/orphex-search-term-cleaning) · [Skill folder](https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-search-term-cleaning)
+
+~~~sh
+npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-search-term-cleaning --agent claude-code
+~~~
+
+### Does a good-looking ROAS leave money after ads?
+
+> Using only the attached CSV: what does each product contribute after returns, variable costs and advertising?
+
+![Product sku-b, data row 2: gross ROAS 4.00, net ROAS 3.33 against a break-even of 4.00, contribution after ads minus USD 250.](docs/examples/product-contribution.svg)
+
+[Example CSV](https://github.com/OrphexTech/agent-skills/blob/v2.1.0/skills/orphex-product-profitability-review/assets/example-input.csv) · [Full worked output](https://github.com/OrphexTech/agent-skills/blob/v2.1.0/skills/orphex-product-profitability-review/references/example-output.md) · [Skill page](https://mcp.orphex.co/skills/orphex-product-profitability-review) · [Skill folder](https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-product-profitability-review)
+
+~~~sh
+npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-product-profitability-review --agent claude-code
+~~~
+
+Each installed folder includes a CSV template, complete fictional input, input and business-context references, and a worked output; relevant quantitative skills add an optional offline Python 3 calculator. Skills with a matching Orphex read or guide use a connected Orphex connector before asking for exports, and fall back to supplied exports. Examples are illustrative, not customer results. Browse the [public directory](https://mcp.orphex.co/skills).
 
 ## Start with a task
 
