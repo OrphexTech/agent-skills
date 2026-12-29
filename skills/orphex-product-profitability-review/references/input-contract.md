@@ -34,6 +34,30 @@ It reports what it cannot settle instead of guessing. Ask the user, then rerun w
 
 Report the read, excluded and unmatched row counts with their reasons, and the missing and unmapped columns. A total has a `value` only when every row was read or excluded with a reason, every amount is present and one currency is known; otherwise `withheld_because` says why and `by_currency` holds only the known part. Pass the `rows` on as `products` below once no row is unmatched. The file's own total row is listed under `excluded`; its amounts can serve as source totals. `Refunds` can be a count and `Maliyet` can be goods or advertising, so such headings stay unmapped until the user confirms them. `cost_of_goods` must be the total for the sold units, not a per-item feed cost. Discounts and refunds are positive deductions; a negative amount is unmatched.
 
+## Joining several files
+
+Sales, costs and ads often arrive as separate files. Read each one on its own, then send their `rows` together:
+
+~~~json
+{"key": ["product_id"], "files": [
+  {"name": "sales.csv", "one_row_per": ["product_id"], "money": ["gross_revenue", "discounts", "refunds", "fulfilment", "payment_fees"],
+   "rows": [{"product_id": "sku-k", "currency": "USD", "gross_revenue": 500, "discounts": 0, "refunds": 50, "fulfilment": 30, "payment_fees": 10}]},
+  {"name": "costs.csv", "one_row_per": ["product_id"], "money": ["cost_of_goods"],
+   "rows": [{"product_id": "sku-k", "currency": "USD", "cost_of_goods": 200}]},
+  {"name": "ads.csv", "one_row_per": ["product_id", "campaign_id"], "add_over": ["campaign_id"], "money": ["ad_spend"], "rows_without_id": "own-line",
+   "rows": [{"product_id": "sku-k", "campaign_id": "c1", "currency": "USD", "ad_spend": 60},
+            {"product_id": "sku-k", "campaign_id": "c2", "currency": "USD", "ad_spend": 40},
+            {"product_id": null, "campaign_id": "c3", "currency": "USD", "ad_spend": 25}]}]}
+~~~
+
+Run `python3 scripts/marketing_math.py join < request.json`; it opens no file. `key` names the fields the files share. Each file states `one_row_per`, the fields that together name one of its rows, and `money` and `counts`, the fields to add up. `add_over` lists the `one_row_per` fields whose rows may be added, such as days of spend; any other one, such as a CRM stage, keeps its own line in `separate`, because stages overlap. Pass `row_counts` from the reader, and `period`, `date_basis`, `time_zone` and `event` when known: `definitions_differ` and `not_stated` list what the files do not share or say. Do not divide or compare amounts of two files while their period, currency or event differs.
+
+`files` gives the rows and totals of each file. `matches` gives the match rate of each file in each other file, and the unmatched rows with their amounts. `rows` holds one line per key with each amount once, and `missing_from` names the files without that key. A blank never replaces a value; when two files give different values the field stays null and `conflicts` shows both. `names` lists an id whose name changed and a name that two ids share.
+
+`status` is `stopped`, with the reason, when a key is blank or repeats within `one_row_per`, a name stands for two ids or is used although every file has the id, a date key lacks one common time zone and date basis, no key matches, or rows are missing. Then report each file's own totals and ask for what repairs the key; do not retry with a looser one. When the user confirms that some ads carry no product, set `rows_without_id` to `own-line` in the reader and in that file: they stay apart under `rows_without_id` and are matched to nothing. Pass the `rows` on as `products` below, with each file's own total as its source total: here 125 for `ad_spend`, of which 25 stays unallocated.
+
+To check an order between products, send `rows` with `id`, `currency` and `amount` (their `contribution_after_ads`) to `order-check`, with `measure` set to `amount` and `unplaced` set to minus the unallocated cost. It gives each amount with none and with all of that cost, and an `order` only when it holds either way. A null amount leaves its product out of any order.
+
 ## Optional calculator mapping
 
 Send JSON products with product_id (or id) and same-named currency, gross_revenue, discounts, refunds, cost_of_goods, fulfilment, payment_fees and ad_spend. Leave an unknown amount null or blank, never 0. Optional `source_totals` maps the same amount names to totals for the same scope and currency, for example `{"ad_spend": 3700, "refunds": 1500}`. Normalize already-net revenue and included costs before calculation, documenting the transformation. The helper calculates defined observed variable contribution, not accounting net profit or incremental return. Run `python3 scripts/marketing_math.py profitability < calculation.json` after preparing the mapped JSON. Preserve source figures and report the method/limitations; the helper never fetches data or applies changes.

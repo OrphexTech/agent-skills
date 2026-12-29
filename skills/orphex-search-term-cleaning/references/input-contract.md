@@ -47,6 +47,26 @@ It reports what it cannot settle instead of guessing. Ask the user, then rerun w
 
 Report the read, excluded and unmatched row counts with their reasons, and the missing and unmapped columns. A total has a `value` only when every row was read or excluded with a reason, every amount is present and one currency is known; otherwise `withheld_because` says why and `by_currency` holds only the known part. The rows carry no reporting period, so confirm it from the report title in `preamble` or with the user. A query that merely contains the word total stays a query; a row labelled as a total that names no campaign or ad group is excluded and listed.
 
+## Joining several files
+
+Spend and outcomes per query can arrive as two files. Read each one on its own, then send their `rows` together:
+
+~~~json
+{"key": ["query", "campaign_id", "ad_group_id"], "files": [
+  {"name": "terms.csv", "one_row_per": ["query", "campaign_id", "ad_group_id"], "money": ["spend"], "counts": ["clicks"],
+   "rows": [{"query": "team planner", "campaign_id": "c1", "ad_group_id": "ag1", "currency": "USD", "spend": 40, "clicks": 20},
+            {"query": "planner poster", "campaign_id": "c1", "ad_group_id": "ag1", "currency": "USD", "spend": 12, "clicks": 9}]},
+  {"name": "sales.csv", "one_row_per": ["query", "campaign_id", "ad_group_id", "date"], "add_over": ["date"], "counts": ["conversions"],
+   "rows": [{"query": "team planner", "campaign_id": "c1", "ad_group_id": "ag1", "date": "2026-09-01", "conversions": 1},
+            {"query": "team planner", "campaign_id": "c1", "ad_group_id": "ag1", "date": "2026-09-02", "conversions": 2}]}]}
+~~~
+
+Run `python3 scripts/marketing_math.py join < request.json`; it opens no file. `key` names the fields the files share. Each file states `one_row_per`, the fields that together name one of its rows, and `money` and `counts`, the fields to add up. `add_over` lists the `one_row_per` fields whose rows may be added, such as days of spend; any other one, such as a CRM stage, keeps its own line in `separate`, because stages overlap. Pass `row_counts` from the reader, and `period`, `date_basis`, `time_zone` and `event` when known: `definitions_differ` and `not_stated` list what the files do not share or say. Do not divide or compare amounts of two files while their period, currency or event differs.
+
+`files` gives the rows and totals of each file. `matches` gives the match rate of each file in each other file, and the unmatched rows with their amounts. `rows` holds one line per key with each amount once, and `missing_from` names the files without that key. A blank never replaces a value; when two files give different values the field stays null and `conflicts` shows both. `names` lists an id whose name changed and a name that two ids share.
+
+`status` is `stopped`, with the reason, when a key is blank or repeats within `one_row_per`, a name stands for two ids or is used although every file has the id, a date key lacks one common time zone and date basis, no key matches, or rows are missing. Then report each file's own totals and ask for what repairs the key; do not retry with a looser one. Here `team planner` keeps its 40 once beside 3 conversions. `planner poster` has no outcome row: its `conversions` stay null, so it is `uncertain` and not a candidate. A negative keyword list is not joined this way; check it by hand as SKILL.md describes.
+
 ## Optional calculator mapping
 
 Group only comparable, nonoverlapping rows first. Convert the relevant numeric columns to JSON rows and name numerator/denominator; the helper computes sum(numerator)/sum(denominator). Use scale=100 for percentages and money=true when checking a monetary numerator. It does not establish comparability, reconcile overlapping rows, infer maturity, or calculate incremental effects. A zero denominator returns unavailable; optional blanks must remain unknown rather than become zero. Run `python3 scripts/marketing_math.py weighted-ratio < calculation.json` after preparing the mapped JSON. Preserve source figures and report the method/limitations; the helper never fetches data or applies changes.

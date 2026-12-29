@@ -1,4 +1,6 @@
 import importlib.util
+import json
+import re
 import unittest
 from pathlib import Path
 
@@ -431,6 +433,40 @@ class OrderCheckTests(unittest.TestCase):
         for request in [{'measure': 'profit'}, {}, {'measure': 'outcome-share', 'unplaced': 5}, {'measure': 'amount', 'rows': [{'id': 'a', 'currency': 'TRY', 'amount': 1}, {'id': 'b', 'currency': 'EUR', 'amount': 1}]}]:
             with self.assertRaises(m.InputError, msg=request):
                 m.order_check({'rows': [{'id': 'A', 'currency': 'TRY', 'all': 1, 'linked': 1, 'outcomes': 1}], **request})
+
+
+class DocumentedRequestTests(unittest.TestCase):
+    """The requests printed under "Joining several files" run as printed and give the numbers the text states."""
+    def requests(self, slug):
+        text = (Path(__file__).resolve().parents[1] / 'skills' / slug / 'references/input-contract.md').read_text(encoding='utf-8')
+        section = text.split('## Joining several files\n')[1].split('\n## ')[0]
+        return [json.loads(block) for block in re.findall(r'~~~json\n(.*?)~~~', section, re.S)]
+
+    def test_budget_and_spend_files(self):
+        [request] = self.requests('orphex-budget-pacing-forecast')
+        result = m.join(request)
+        self.assertEqual([(row['budget_id'], row['period_budget'], row['spend']) for row in result['rows']], [('b1', 900, 35), ('b7', None, 5)])
+
+    def test_query_and_outcome_files(self):
+        [request] = self.requests('orphex-search-term-cleaning')
+        result = m.join(request)
+        self.assertEqual([(row['query'], row['spend'], row['conversions']) for row in result['rows']], [('team planner', 40, 3), ('planner poster', 12, None)])
+
+    def test_sales_cost_and_ad_files(self):
+        [request] = self.requests('orphex-product-profitability-review')
+        result = m.join(request)
+        self.assertEqual((result['files'][2]['totals'][0]['ad_spend'], result['files'][2]['rows_without_id'][0]['ad_spend']), (125, 25))
+        ledger = m.profitability({'products': result['rows'], 'source_totals': {'ad_spend': 125}})
+        self.assertEqual((ledger['products'][0]['contribution_after_ads'], ledger['source_check']['ad_spend']['unallocated']), (110, 25))
+
+    def test_ads_and_crm_files(self):
+        joining, ordering = self.requests('orphex-lead-quality-crm-feedback-review')
+        result = m.join(joining)
+        self.assertEqual([(row['campaign_id'], row['spend']) for row in result['rows']], [('c5', 400), ('c6', 300)])
+        self.assertEqual([(row['campaign_id'], row['stage'], row['leads']) for row in result['separate']], [('c5', 'matched', 45), ('c5', 'qualified', 9), ('c6', 'matched', 36), ('c6', 'qualified', 18)])
+        checked = m.order_check(ordering)
+        self.assertEqual([(row['lowest'], row['highest']) for row in checked['rows']], [(9 / 50, 14 / 50), (18 / 40, 22 / 40)])
+        self.assertEqual(checked['order'], ['c6', 'c5'])
 
 
 if __name__ == '__main__':

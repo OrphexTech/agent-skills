@@ -13,6 +13,10 @@ The CSV template is a preparation aid, not a demand to discard a usable existing
 | `count_basis` | Yes | Event or identity counting rule |
 | `attribution` | Yes | Named attribution basis/window |
 
+## Several files with a shared id
+
+Row-level exports can replace the totals above when each one carries the same non-personal id, such as an order id. Leave out names, e-mail addresses and phone numbers. For each file supply what one row is, the id column, the date and what it marks, the time zone, the currency and the event definition. An amount and a status column are optional; without a status, a cancelled order cannot be told from an accepted one.
+
 ## Non-CSV context
 
 Supply the question, source/grain, exact dates and date basis, timezone, currency where relevant, outcome/count definition, refresh and maturity where relevant, and the task-specific configuration described in SKILL.md. Ask only for gaps that affect the requested result. Report available bounded findings while clearly withholding unsupported decisions. An export never proves that the skill fetched live data or received write permission.

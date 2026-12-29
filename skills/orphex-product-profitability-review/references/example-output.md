@@ -12,6 +12,6 @@ sku-b's gross ROAS of 4.00 looks healthy, but after returns its net ROAS is 3.33
 
 For sku-a, net revenue is 10,000−1,000−500 = 8,500; pre-ad contribution is 8,500−4,000−800−200 = 3,500. Net-revenue break-even ROAS is 8,500/3,500, under these cost semantics. This is variable contribution, not company net profit, and assumes the observed cost mix rather than marginal scalability.
 
-The advertising invoice is $3,700 and the products carry $3,500, so $200 stays unallocated instead of being spread over them. The refund ledger of $1,500 equals the product refunds, so nothing more is deducted. Missing costs: none among the listed cost types.
+The advertising invoice is $3,700 and the products carry $3,500, so $200 stays unallocated instead of being spread over them. sku-a stays ahead of sku-b even if all $200 belonged to it ($1,300 against −$250). The refund ledger of $1,500 equals the product refunds, so nothing more is deducted. Missing costs: none among the listed cost types.
 
 Review sku-b's returns, cost allocation and offer economics before proposing budget cuts or price changes. No product, price, or campaign changes applied.
