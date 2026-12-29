@@ -40,17 +40,31 @@ class MarketingMathTests(unittest.TestCase):
     def test_pacing_exposes_scenarios_and_overspend(self):
         result = m.pacing({'currency': 'USD', 'period_budget': 1000, 'spent': 1200, 'elapsed_days': 10, 'period_days': 20, 'future_daily_min': 50, 'future_daily_max': 100})
         self.assertEqual(result['remaining_budget'], -200)
-        self.assertEqual(result['required_future_daily'], -20)
+        self.assertEqual(result['over_budget'], 200)
+        self.assertIsNone(result['required_future_daily'])
         self.assertEqual(result['scenario_min'], 1700)
         self.assertEqual(result['scenario_max'], 2200)
         with self.assertRaises(m.InputError):
             m.pacing({'currency': 'USD', 'period_budget': 1000, 'spent': 1200, 'elapsed_days': 0, 'period_days': 20, 'future_daily_min': 50, 'future_daily_max': 100})
+
+    def test_pacing_daily_target_on_both_sides_of_the_budget_and_period_limits(self):
+        def pace(spent, elapsed):
+            result = m.pacing({'currency': 'TRY', 'period_budget': 1000, 'spent': spent, 'elapsed_days': elapsed, 'period_days': 20})
+            return result['remaining_budget'], result['over_budget'], result['required_future_daily']
+        self.assertEqual(pace('999.90', 10), (0.1, 0, 0.01))
+        self.assertEqual(pace(1000, 10), (0, 0, 0))
+        self.assertEqual(pace('1000.01', 10), (-0.01, 0.01, None))
+        self.assertEqual(pace(1200, 10), (-200, 200, None))
+        for spent, remaining, over in [(800, 200, 0), (1000, 0, 0), (1200, -200, 200)]:
+            self.assertEqual(pace(spent, 20), (remaining, over, None))
+        self.assertEqual(pace(800, '19.5'), (200, 0, 400))
 
     def test_pacing_can_report_core_metrics_without_optional_scenarios(self):
         data = {'currency': 'USD', 'period_budget': 1000, 'spent': 200, 'elapsed_days': 10, 'period_days': 20}
         result = m.pacing(data)
         self.assertEqual(result['linear_projection'], 400)
         self.assertEqual(result['required_future_daily'], 80)
+        self.assertEqual(result['over_budget'], 0)
         self.assertIsNone(result['scenario_min'])
         self.assertIsNone(result['scenario_max'])
         self.assertEqual(result['scenario_status'], 'unavailable-no-future-bounds')

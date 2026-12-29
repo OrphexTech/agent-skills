@@ -1,5 +1,13 @@
 # Changelog
 
+## Skill source update - 2026-12-29
+
+- Pacing reports the amount over budget in `over_budget` and gives no daily target once a budget is overspent.
+- The bundled calculator can read one raw CSV export of daily spend, Google Ads search terms or SKU inputs with English or Turkish headings (`read-csv`), and lists every row it leaves out with the reason.
+- Every skill describes a portable decision record the user can keep, and how to compare it with a new file as new, continuing, resolved or data missing. Merchant Feed Health Check shows a worked four-state example.
+- Evaluation: several files per case, natural-language skill selection, development cases for budget pacing, search term cleaning and product profitability, fixed scoring rules and blinded review packets. No native run is reported for this update.
+- Not released: `metadata.version` stays 2.1.0.
+
 ## Evaluation harness update - 2026-11-01
 
 - Date each connected-path run to the UTC run date. The harness moves every fixture date and weekday name by the whole-day offset from the fixture's reporting date, records the offset as `dateShiftDays` and starts the runtime with `TZ=UTC`; the grader applies the same offset. Connected records from different days can now be paired, and records without the offset grade as before.
