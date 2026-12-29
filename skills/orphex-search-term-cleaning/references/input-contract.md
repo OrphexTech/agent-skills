@@ -26,6 +26,14 @@ Fictional SaaS advertiser Acme sells paid team budget software; UTC; September 1
 
 Use this context only with assets/example-input.csv; these facts are not account defaults. The matching output is references/example-output.md.
 
+## Reading an exported CSV
+
+With Python 3, one raw export can be read without retyping it into the template. Send JSON with `job` set to `search-terms` and `path` set to the local file, and run `python3 scripts/marketing_math.py read-csv < request.json`. The reader finds the header row below a report title, accepts comma, semicolon or tab separators in UTF-8 or UTF-16 text, and knows the template names and common English and Turkish headings such as `Search term`/`Arama terimi`, `Match type`/`Eşleme türü` and `Cost`/`Maliyet`. It opens only that file and sends nothing.
+
+It reports what it cannot settle instead of guessing. Ask the user, then rerun with the matching option: `decimal_mark` (`comma` or `point`), `date_order` (`day-first` or `month-first`), `currency` for amounts that name none, `repeated_rows` (`same-record` or `separate-records`), `encoding`, or `columns` to map a field to a confirmed heading for this run only, for example `{"spend": "Net media"}`.
+
+Report the read, excluded and unmatched row counts with their reasons, and the missing and unmapped columns. A total has a `value` only when every row was read or excluded with a reason, every amount is present and one currency is known; otherwise `withheld_because` says why and `by_currency` holds only the known part. The rows carry no reporting period, so confirm it from the report title in `preamble` or with the user. A query that merely contains the word total stays a query; a row labelled as a total that names no campaign or ad group is excluded and listed.
+
 ## Optional calculator mapping
 
 Group only comparable, nonoverlapping rows first. Convert the relevant numeric columns to JSON rows and name numerator/denominator; the helper computes sum(numerator)/sum(denominator). Use scale=100 for percentages and money=true when checking a monetary numerator. It does not establish comparability, reconcile overlapping rows, infer maturity, or calculate incremental effects. A zero denominator returns unavailable; optional blanks must remain unknown rather than become zero. Run `python3 scripts/marketing_math.py weighted-ratio < calculation.json` after preparing the mapped JSON. Preserve source figures and report the method/limitations; the helper never fetches data or applies changes.

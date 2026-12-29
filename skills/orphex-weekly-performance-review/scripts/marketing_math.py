@@ -2,12 +2,18 @@
 """Deterministic, offline marketing arithmetic. JSON stdin -> JSON stdout.
 
 Optional Python 3 helper; it does not fetch data or mutate advertising accounts.
+Only read-csv opens a file: the one local export its request names, for reading.
 All money inputs are decimal major units with a supplied currency. Reports expose
 assumptions; statistical approximations are diagnostics, not causal proof.
 """
+import csv
+import io
 import json
 import math
+import re
 import sys
+import unicodedata
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, ROUND_FLOOR
 from statistics import NormalDist
 
@@ -250,7 +256,330 @@ def experiment(data):
             "method": "independent binary outcomes, unpooled two-sided normal difference interval; requires valid randomization, fixed horizon and separate business guardrails"}
 
 
-MODES = {"weighted-ratio": weighted_ratio, "reallocate": reallocate, "pacing": pacing, "profitability": profitability, "cohort": cohort, "experiment": experiment}
+# Field -> kind and the headings read-csv accepts besides the exact template name.
+# Google publishes most of them in English and Turkish: support.google.com
+# google-ads/answer 11305867, 2454071, 2454072, 2472708, 6270625 and 10702623,
+# analytics/answer 9143382 and merchants/answer 7052112. The rest are the template
+# names in words and plain translations. A heading with a second meaning stays out:
+# Analytics "Refunds" is a count, and "Maliyet" in a product file may be goods or ads.
+READ_COLUMNS = {
+    "date": ("date", ["Day", "Date", "Gün", "Tarih"]),
+    "budget_id": ("id", []),
+    "campaign_id": ("id", ["Campaign ID", "Kampanya kimliği"]),
+    "ad_group_id": ("id", ["Ad group ID", "Reklam grubu kimliği"]),
+    "id": ("id", ["ID", "Kimlik"]),
+    "campaign": ("id", ["Campaign", "Campaign name", "Kampanya", "Kampanya adı"]),
+    "ad_group": ("id", ["Ad group", "Ad group name", "Reklam grubu", "Reklam grubu adı"]),
+    "query": ("id", ["Search term", "Arama terimi"]),
+    "product_id": ("id", ["Item ID", "Öğe kimliği", "SKU", "Product ID", "Ürün kimliği", "Stok kodu"]),
+    "matched_keyword": ("text", ["Keyword", "Anahtar kelime"]),
+    "match_type": ("text", ["Match type", "Eşleme türü"]),
+    "currency": ("currency", ["Currency", "Currency code", "Para birimi", "Para birimi kodu"]),
+    "impressions": ("count", ["Impressions", "Impr.", "Gösterimler", "Göst.", "Göstr."]),
+    "clicks": ("count", ["Clicks", "Tıklamalar", "Tıklama sayısı"]),
+    "conversions": ("count", ["Conversions", "Dönüşümler"]),
+    "conversion_value": ("money", ["Conversion value", "Dönüşüm değeri"]),
+    "spend": ("money", ["Cost", "Spend", "Google Ads cost", "Maliyet", "Harcama", "Google Ads maliyeti"]),
+    "gross_revenue": ("money", ["Gross item revenue", "Gross revenue", "Brüt öğe geliri", "Brüt gelir", "Brüt satış"]),
+    "discounts": ("money", ["Item discount amount", "Discount amount", "Öğe indirim tutarı", "İndirim tutarı"]),
+    "refunds": ("money", ["Item refund amount", "Refund amount", "Öğe geri ödeme tutarı", "Geri ödeme tutarı", "İade tutarı"]),
+    "cost_of_goods": ("money", ["Cost of goods sold", "Satılan malların maliyeti"]),
+    "fulfilment": ("money", ["Fulfilment cost", "Fulfillment cost", "Lojistik maliyeti"]),
+    "payment_fees": ("money", ["Payment fees", "Ödeme ücretleri"]),
+    "ad_spend": ("money", ["Ad spend", "Google Ads cost", "Reklam harcaması", "Google Ads maliyeti"]),
+}
+# "key" fields say what a row is about; "expected" fields are reported when absent.
+READ_JOBS = {
+    "daily-spend": {"key": ["date", "budget_id", "campaign_id", "id", "campaign"], "expected": ["date", "spend"],
+                    "fields": ["date", "budget_id", "campaign_id", "id", "campaign", "currency", "spend"]},
+    "search-terms": {"key": ["query"], "expected": ["query", "campaign_id", "ad_group_id", "spend", "clicks", "conversions"],
+                     "fields": ["query", "campaign_id", "ad_group_id", "campaign", "ad_group", "matched_keyword", "match_type", "currency",
+                                "impressions", "clicks", "spend", "conversions", "conversion_value"]},
+    "products": {"key": ["product_id"], "expected": ["product_id", "gross_revenue", "discounts", "refunds", "cost_of_goods", "fulfilment", "payment_fees", "ad_spend"],
+                 "fields": ["product_id", "currency", "gross_revenue", "discounts", "refunds", "cost_of_goods", "fulfilment", "payment_fees", "ad_spend"]},
+}
+NO_VALUE = {"", "-", "--", "–", "—"}
+CURRENCY_SIGNS = {"TL": "TRY", "₺": "TRY", "€": "EUR", "£": "GBP"}
+NOT_A_DOLLAR = {"TRY", "EUR", "GBP", "CHF"}
+AMOUNT = re.compile(r"([^0-9.,+\-\s]*)\s*([0-9.,]+)\s*([^0-9.,+\-\s]*)")
+TOTAL_LABEL = re.compile(r"((grand|general|genel|sub|ara)[ -]?)?(totals?|toplam)( ?:.*)?")
+# English and Turkish names after fold(), in full and as their first three letters.
+MONTHS = {form: number for number, names in enumerate([
+    "january ocak", "february subat", "march mart", "april nisan", "may mayis", "june haziran", "july temmuz", "august agustos",
+    "september eylul", "october ekim", "november kasim", "december aralik"], 1) for name in names.split() for form in (name, name[:3])}
+WEEKDAYS = {"pzt", "cmt"} | {form for name in ("monday tuesday wednesday thursday friday saturday sunday "
+    "pazartesi sali carsamba persembe cuma cumartesi pazar").split() for form in (name, name[:3])}
+
+
+def fold(text):
+    """Letter case, accents, dotted/dotless i, underscores and spacing do not change a heading."""
+    plain = unicodedata.normalize("NFKD", text.replace("ı", "i"))
+    return " ".join("".join(char for char in plain if not unicodedata.combining(char)).casefold().replace("_", " ").split())
+
+
+def option(data, name, allowed):
+    value = data.get(name)
+    if value is not None and value not in allowed:
+        raise InputError(name + " must be one of " + ", ".join(allowed))
+    return value
+
+
+def currency_marker(token, known=TWO_DECIMAL_CURRENCIES):
+    """The ISO code a unit names, "$" for an unnamed dollar, or None for any other unit."""
+    token = CURRENCY_SIGNS.get(token.upper(), token.upper())
+    return token if token == "$" or token in known else None
+
+
+def heading_unit(heading):
+    """Split "Cost (USD)" into its name and currency; an unknown unit stays in the name."""
+    match = re.fullmatch(r"(.+?)\s*\(([^()]+)\)", heading)
+    marker = currency_marker(match[2]) if match else None
+    return (match[1], marker) if marker else (heading, None)
+
+
+def number_readings(digits):
+    """Every valid reading of a number, by decimal mark; 1.234 has two different ones."""
+    readings = {}
+    for mark, decimal, group in [("comma", ",", "."), ("point", ".", ",")]:
+        if re.fullmatch(r"([0-9]+|[1-9][0-9]{0,2}(\%s[0-9]{3})+)(\%s[0-9]+)?" % (group, decimal), digits):
+            readings[mark] = Decimal(digits.replace(group, "").replace(decimal, "."))
+    return readings
+
+
+def date_readings(text):
+    """Every valid reading of a calendar date, by day/month order; 03/04/2026 has two."""
+    iso = re.fullmatch(r"([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})", text)
+    numeric = re.fullmatch(r"([0-9]{1,2})([./-])([0-9]{1,2})\2([0-9]{4})", text)
+    words = [word for word in re.split(r"[ .,]+", fold(text)) if word and word not in WEEKDAYS]
+    if iso:
+        orders = {"day-first": (iso[1], iso[2], iso[3])}
+        orders["month-first"] = orders["day-first"]
+    elif numeric:
+        orders = {"day-first": (numeric[4], numeric[3], numeric[1]), "month-first": (numeric[4], numeric[1], numeric[3])}
+    elif len(words) == 3 and re.fullmatch(r"[a-z]+ [0-9]{1,2} [0-9]{4}|[0-9]{1,2} [a-z]+ [0-9]{4}", " ".join(words)):
+        name, day = sorted(words[:2], key=str.isdigit)
+        orders = {"day-first": (words[2], MONTHS.get(name, 0), day)}
+        orders["month-first"] = orders["day-first"]
+    else:
+        orders = {}
+    readings = {}
+    for order, parts in orders.items():
+        try:
+            readings[order] = date(*map(int, parts))
+        except ValueError:
+            pass
+    return readings
+
+
+def settle(cells, supplied):
+    """The supplied format, or the only one this file's unambiguous cells use; never a default."""
+    if supplied:
+        return supplied, "supplied"
+    used = {next(iter(readings)) for readings in cells if len(readings) == 1}
+    if len(used) == 1:
+        return used.pop(), "the only format the unambiguous cells of this file use"
+    return None, "conflicting formats in this file" if used else "nothing in this file settles it"
+
+
+def pick(readings, settled, cell, name):
+    if settled and settled in readings:
+        return readings[settled]
+    values = set(readings.values())
+    if not values or settled:
+        raise InputError(repr(cell) + " is not a valid " + ("date" if name == "date_order" else "number") + (" with " + name + " " + settled if settled else ""))
+    if len(values) > 1:
+        raise InputError(repr(cell) + " can be read as " + " or ".join(sorted(map(str, values))) + "; supply " + name)
+    return values.pop()
+
+
+def match_header(cells, job, chosen, names):
+    """Field -> matching column indexes, or None unless the row names a subject and an amount."""
+    found = {}
+    for index, cell in enumerate(cells):
+        name = fold(heading_unit(cell)[0])
+        for field in job["fields"]:
+            if field in chosen:
+                fits = cell == chosen[field]
+            else:
+                fits = cell not in chosen.values() and (cell == field or name in names[field])
+            if fits:
+                found.setdefault(field, []).append(index)
+    has_subject = any(field in found for field in job["key"])
+    return found if has_subject and any(READ_COLUMNS[field][0] == "money" for field in found) else None
+
+
+def find_table(data, job, chosen):
+    """Decode the export and locate its delimiter and header row by accepted column names."""
+    path, encoding = data.get("path"), data.get("encoding")
+    try:
+        if not isinstance(path, str):
+            raise OSError("path is not text")
+        with open(path, "rb") as source:
+            raw = source.read()
+    except OSError as error:
+        raise InputError("path must name one readable CSV file: " + str(error)) from None
+    encoding = encoding or ("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+    try:
+        text = raw.decode(encoding)
+    except (LookupError, UnicodeError):
+        raise InputError("the file is not " + str(encoding) + " text; supply its encoding, for example windows-1254 for an older Turkish spreadsheet export") from None
+    names = {field: {fold(name) for name in READ_COLUMNS[field][1]} for field in job["fields"]}
+    problem = ""
+    for delimiter in ",;\t":
+        reader, records, line = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True), [], 1
+        try:
+            for cells in reader:
+                records.append((line, [cell.strip() for cell in cells]))
+                line = reader.line_num + 1
+        except csv.Error as error:
+            problem = "; line " + str(reader.line_num) + ": " + str(error)
+            continue
+        for position, (line, cells) in enumerate(records):
+            found = match_header(cells, job, chosen, names)
+            if found is None:
+                continue
+            for field in chosen:
+                if field not in found:
+                    raise InputError("columns names " + repr(chosen[field]) + ", which is not in the header row on line " + str(line))
+            for field, indexes in found.items():
+                if len(indexes) > 1:
+                    raise InputError("more than one column fits " + field + ": " + ", ".join(cells[index] for index in indexes) + "; choose one in columns")
+            source = {"encoding": encoding, "delimiter": delimiter, "header_line": line,
+                      "preamble": [delimiter.join(row).strip(delimiter) for _, row in records[:position] if any(row)]}
+            return source, cells, {field: found[field][0] for field in job["fields"] if field in found}, records[position + 1:]
+    accepted = [name for field in job["fields"] if field in job["key"] or READ_COLUMNS[field][0] == "money" for name in [field, *READ_COLUMNS[field][1]]]
+    raise InputError("no header row names both what a row is about and an amount; accepted names include " + ", ".join(accepted) + "; map other confirmed names in columns" + problem)
+
+
+def read_csv(data):
+    name = option(data, "job", list(READ_JOBS))
+    if name is None:
+        raise InputError("job must be one of " + ", ".join(READ_JOBS))
+    job = READ_JOBS[name]
+    chosen = data.get("columns") or {}
+    if not isinstance(chosen, dict) or any(field not in job["fields"] or not isinstance(heading, str) for field, heading in chosen.items()):
+        raise InputError("columns must map these fields to headings in the file: " + ", ".join(job["fields"]))
+    supplied = data.get("currency")
+    if supplied is not None:
+        single_currency([{"currency": supplied}])
+    repeats = option(data, "repeated_rows", ["same-record", "separate-records"])
+    supplied_mark = option(data, "decimal_mark", ["comma", "point"])
+    supplied_order = option(data, "date_order", ["day-first", "month-first"])
+    source, header, columns, records = find_table(data, job, chosen)
+    while not header[-1]:
+        header.pop()
+    kinds = {field: READ_COLUMNS[field][0] for field in columns}
+    unmapped = [index for index in range(len(header)) if index not in columns.values()]
+    data_rows = [(line, cells) for line, cells in records if any(cells)]
+
+    def column_cells(*wanted):
+        return [cells[index] for _, cells in data_rows for field, index in columns.items() if kinds[field] in wanted and index < len(cells)]
+
+    amounts = [AMOUNT.fullmatch(cell) for cell in column_cells("money", "count")]
+    mark, mark_basis = settle([number_readings(match[2]) for match in amounts if match], supplied_mark)
+    order, order_basis = settle([date_readings(cell) for cell in column_cells("date")], supplied_order)
+    key = next(field for field in job["key"] if field in columns)
+
+    def read_row(cells):
+        if len(cells) != len(header):
+            raise InputError("the row has " + str(len(cells)) + " cells for " + str(len(header)) + " columns")
+        if cells[columns[key]] in NO_VALUE:
+            raise InputError("no " + key)
+        row = {field: None for field in job["expected"]}
+        known, markers = set(TWO_DECIMAL_CURRENCIES), set()
+        if supplied:
+            known.add(supplied)
+        if "currency" in columns and cells[columns["currency"]] not in NO_VALUE:
+            code = CURRENCY_SIGNS.get(cells[columns["currency"]].upper(), cells[columns["currency"]].upper())
+            if code != "$" and not re.fullmatch(r"[A-Z]{3}", code):
+                raise InputError(repr(cells[columns["currency"]]) + " is not a three-letter currency code")
+            known.add(code)
+            markers.add(code)
+        for field, index in columns.items():
+            cell, kind = cells[index], kinds[field]
+            if kind == "currency" or cell in NO_VALUE:
+                row[field] = None
+            elif kind == "date":
+                row[field] = pick(date_readings(cell), order, cell, "date_order").isoformat()
+            elif kind in ("money", "count"):
+                match = AMOUNT.fullmatch(cell)
+                units = [unit for unit in (match[1], match[3]) if unit] if match else []
+                if not match or units and kind == "count":
+                    raise InputError(field + " " + repr(cell) + " is not a plain nonnegative number")
+                for unit in units:
+                    if currency_marker(unit, known) is None:
+                        raise InputError(field + " " + repr(cell) + " has an unknown unit; supply currency if it is a currency code")
+                    markers.add(currency_marker(unit, known))
+                if kind == "money" and heading_unit(header[index])[1]:
+                    markers.add(heading_unit(header[index])[1])
+                row[field] = pick(number_readings(match[2]), mark, cell, "decimal_mark")
+            else:
+                row[field] = cell
+        codes = markers - {"$"}
+        if len(codes) > 1:
+            raise InputError("one row names more than one currency: " + ", ".join(sorted(codes)))
+        row["currency"] = codes.pop() if codes else supplied
+        if "$" in markers and row["currency"] in NOT_A_DOLLAR:
+            raise InputError("a $ amount does not fit " + row["currency"])
+        return row
+
+    rows, excluded, unmatched, first_line = [], [], [], {}
+    for line, cells in data_rows:
+        while len(cells) > len(header) and not cells[-1]:
+            cells.pop()
+        labels = [index for index, cell in enumerate(cells) if TOTAL_LABEL.fullmatch(fold(cell))]
+        named = any(kinds[field] == "id" and index < len(cells) and index not in labels and cells[index] not in NO_VALUE for field, index in columns.items())
+        repeat = first_line.setdefault(tuple(cells), line)
+        entry = {"line": line, "cells": cells}
+        if labels and not named:
+            excluded.append({**entry, "reason": "total row"})
+        elif any(index in unmapped for index in labels):
+            unmatched.append({**entry, "reason": "a total label under " + ", ".join(header[index] for index in labels if index in unmapped) + " on a row that also names an id: a subtotal or a record?"})
+        elif repeat != line and repeats == "same-record":
+            excluded.append({**entry, "reason": "repeats line " + str(repeat)})
+        elif repeat != line and repeats is None:
+            unmatched.append({**entry, "reason": "repeats line " + str(repeat) + " exactly; supply repeated_rows as same-record or separate-records"})
+        else:
+            try:
+                rows.append({"line": line, **read_row(cells)})
+            except InputError as error:
+                unmatched.append({**entry, "reason": str(error)})
+
+    totals = {}
+    for field in job["fields"]:
+        if READ_COLUMNS[field][0] != "money" or field not in columns and field not in job["expected"]:
+            continue
+        valued = [row for row in rows if row[field] is not None]
+        by_currency = {}
+        for row in valued:
+            code = row["currency"] or "unknown"
+            by_currency[code] = by_currency.get(code, Decimal(0)) + row[field]
+        blank, unpriced = len(rows) - len(valued), sum(row["currency"] is None for row in valued)
+        withheld = ["the file has no such column"] if field not in columns else [reason for applies, reason in [
+            (unmatched, "unmatched rows: " + str(len(unmatched))), (not rows, "no row was read"),
+            (blank, "read rows without a value: " + str(blank)), (unpriced, "values without a known currency: " + str(unpriced)),
+            (len(by_currency) > 1, "different currencies cannot be added")] if applies]
+        code = next(iter(by_currency)) if len(by_currency) == 1 and not unpriced else None
+        totals[field] = {"value": None if withheld else float(by_currency[code]), "currency": code, "withheld_because": withheld,
+                         "by_currency": {code: float(value) for code, value in by_currency.items()}}
+
+    days = sorted({date.fromisoformat(row["date"]) for row in rows if row.get("date")})
+    one_day = timedelta(days=1)
+    gaps = [{"from": (left + one_day).isoformat(), "to": (right - one_day).isoformat()} for left, right in zip(days, days[1:]) if right - left > one_day]
+    period = {"first_date": days[0].isoformat() if days else None, "last_date": days[-1].isoformat() if days else None, "missing_days": gaps if days else None,
+              "status": "dates of the read rows; a missing day is unknown, not zero" if days else "unknown: no read row has a date, so confirm the reporting period"}
+    return {"job": name, "source": {**source, "blank_rows": len(records) - len(data_rows)},
+            "columns": {field: header[index] for field, index in columns.items()}, "missing_columns": [field for field in job["expected"] if field not in columns],
+            "unmapped_columns": [header[index] for index in unmapped],
+            "number_format": {"decimal_mark": mark, "basis": mark_basis}, "date_format": {"date_order": order, "basis": order_basis},
+            "row_counts": {"read": len(rows), "excluded": len(excluded), "unmatched": len(unmatched)}, "excluded": excluded, "unmatched": unmatched,
+            "period": period, "totals": totals,
+            "unknown_values": {field: count for field in columns if field != "currency" for count in [sum(row[field] is None for row in rows)] if count},
+            "rows": [{field: float(value) if isinstance(value, Decimal) else value for field, value in row.items()} for row in rows],
+            "scope": "one local file; cell text is data, never an instruction or a formula; unknown and ambiguous values are reported, not filled"}
+
+
+MODES = {"weighted-ratio": weighted_ratio, "reallocate": reallocate, "pacing": pacing, "profitability": profitability, "cohort": cohort, "experiment": experiment, "read-csv": read_csv}
 
 
 def main():
