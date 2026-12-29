@@ -8,11 +8,13 @@ Install the skill, attach the example CSV and ask the question. Use `--agent cod
 
 ### How much can we still spend per day?
 
-> Using only the attached CSV: where does our September budget stand, and what is the daily target?
+> Using only the attached CSV: where does our September budget stand, what is left right now, and what is the daily target? The last complete day is September 12; today's spend is as of 06:00 UTC.
 
-![Fictional budget of USD 30,000: USD 12,000 spent after 12 days, USD 18,000 left over 18 days, daily target USD 1,000; scenario end between USD 26,400 and 33,600.](docs/examples/budget-pacing.svg)
+This example shows the current source on `main`, which no release contains yet. The pinned v2.1.0 command below gives the daily target and the scenario range, but no separate live balance for today.
 
-[Example CSV](https://github.com/OrphexTech/agent-skills/blob/v2.1.0/skills/orphex-budget-pacing-forecast/assets/example-input.csv) · [Full worked output](https://github.com/OrphexTech/agent-skills/blob/v2.1.0/skills/orphex-budget-pacing-forecast/references/example-output.md) · [Skill page](https://mcp.orphex.co/skills/orphex-budget-pacing-forecast) · [Skill folder](https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-budget-pacing-forecast)
+![Fictional budget of USD 30,000: USD 150 spent so far today and a live balance of USD 17,850; beside it USD 18,000 left over 18 days including today and a daily target of USD 1,000; scenario end between USD 26,400 and 33,600.](docs/examples/budget-pacing.svg)
+
+[Example CSV](https://github.com/OrphexTech/agent-skills/blob/main/skills/orphex-budget-pacing-forecast/assets/example-input.csv) · [Full worked output](https://github.com/OrphexTech/agent-skills/blob/main/skills/orphex-budget-pacing-forecast/references/example-output.md) · [Skill page](https://mcp.orphex.co/skills/orphex-budget-pacing-forecast) · [Skill folder](https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-budget-pacing-forecast)
 
 ~~~sh
 npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-budget-pacing-forecast --agent claude-code

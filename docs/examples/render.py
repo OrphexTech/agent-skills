@@ -1,7 +1,8 @@
 """Draw the README example pictures from the packaged fictional CSV files.
 
 Run from the repository root: python3 docs/examples/render.py
-The amounts are recalculated here from the CSV of the named release. Which query is a
+The amounts are recalculated here from the packaged CSV: the budget picture from this checkout,
+because no release has today's spend yet, and the other two from the named release. Which query is a
 candidate and which is protected is the judgment recorded in that skill's worked example.
 """
 import csv
@@ -14,9 +15,12 @@ RELEASE = "v2.1.0"
 OUT = Path(__file__).parent
 
 
-def rows(slug):
-    path = f"{RELEASE}:skills/orphex-{slug}/assets/example-input.csv"
-    text = subprocess.check_output(["git", "show", path], text=True)
+def rows(slug, release=RELEASE):
+    path = f"skills/orphex-{slug}/assets/example-input.csv"
+    if release:
+        text = subprocess.check_output(["git", "show", f"{release}:{path}"], text=True)
+    else:
+        text = (OUT.parents[1] / path).read_text(encoding="utf-8")
     return list(csv.DictReader(io.StringIO(text)))
 
 
@@ -51,14 +55,19 @@ def draw(name, title, blocks, footer):
 
 
 def budget():
-    row = rows("budget-pacing-forecast")[0]
+    row = rows("budget-pacing-forecast", release=None)[0]
     total, spent = float(row["period_budget"]), float(row["spent"])
     days = int(row["period_days"]) - int(row["elapsed_days"])
+    today = float(row["spent_today"])
     low, high = (spent + days * float(row[key]) for key in ("future_daily_min", "future_daily_max"))
     draw("budget-pacing", f"USD {total:,.0f} for September, 12 days complete", [
-        ("Balance and daily target", "#0969da", [
+        ("Live balance today, so far", "#1a7f37", [
+            f"Spent today: USD {today:,.0f}",
+            f"Balance now: USD {total - spent - today:,.0f}",
+        ]),
+        ("Daily target, set at the end of day 12", "#0969da", [
             f"Spent: USD {spent:,.0f}",
-            f"Left: USD {total - spent:,.0f} over {days} days",
+            f"Left: USD {total - spent:,.0f} over {days} days, today included",
             f"Daily target: USD {(total - spent) / days:,.0f}",
         ]),
         ("If future days spend USD 800 to 1,200", "#59636e", [
