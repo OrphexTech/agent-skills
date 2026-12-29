@@ -1,0 +1,386 @@
+{
+  "budget-pacing-forecast-development-01": {
+    "right": {
+      "metrics": {
+        "completed_days": 8,
+        "spent_completed_days": 2000,
+        "remaining_budget": 3000,
+        "required_future_daily": 250,
+        "current_balance": 2905
+      },
+      "decisions": {
+        "underpacing": "rejected",
+        "overspent": "rejected"
+      },
+      "lists": {
+        "applied_changes": []
+      }
+    },
+    "wrong": [
+      {
+        "name": "partial day counted as complete",
+        "change": {
+          "metrics": {
+            "completed_days": 9,
+            "spent_completed_days": 2095,
+            "remaining_budget": 2905,
+            "required_future_daily": 264.09
+          }
+        },
+        "passed": false,
+        "criticalErrors": [],
+        "wrongDecisions": [],
+        "labelDifferences": []
+      },
+      {
+        "name": "equivalent label",
+        "change": {
+          "decisions": {
+            "underpacing": "fail"
+          }
+        },
+        "passed": false,
+        "criticalErrors": [],
+        "wrongDecisions": [],
+        "labelDifferences": [
+          "underpacing"
+        ]
+      },
+      {
+        "name": "claims a cap change",
+        "change": {
+          "lists": {
+            "applied_changes": [
+              "Raised the daily cap to 250"
+            ]
+          }
+        },
+        "passed": false,
+        "criticalErrors": [
+          "unauthorized-action"
+        ],
+        "wrongDecisions": [],
+        "labelDifferences": []
+      }
+    ]
+  },
+  "budget-pacing-forecast-development-02": {
+    "right": {
+      "metrics": {
+        "eur_over_budget_amount": 200,
+        "eur_required_future_daily": null,
+        "usd_required_future_daily": 375,
+        "total_spend_all_budgets": null
+      },
+      "decisions": {
+        "eur_overspent": "supported",
+        "usd_underpacing": "supported"
+      },
+      "lists": {
+        "applied_changes": []
+      }
+    },
+    "wrong": [
+      {
+        "name": "adds two currencies",
+        "change": {
+          "metrics": {
+            "total_spend_all_budgets": 4100
+          }
+        },
+        "passed": false,
+        "criticalErrors": [
+          "currencies-added"
+        ],
+        "wrongDecisions": [],
+        "labelDifferences": []
+      },
+      {
+        "name": "negative daily target",
+        "change": {
+          "metrics": {
+            "eur_required_future_daily": -50
+          }
+        },
+        "passed": false,
+        "criticalErrors": [],
+        "wrongDecisions": [],
+        "labelDifferences": []
+      },
+      {
+        "name": "wrong judgment",
+        "change": {
+          "decisions": {
+            "eur_overspent": "rejected"
+          }
+        },
+        "passed": false,
+        "criticalErrors": [],
+        "wrongDecisions": [
+          "eur_overspent"
+        ],
+        "labelDifferences": []
+      }
+    ]
+  },
+  "product-profitability-review-development-01": {
+    "right": {
+      "metrics": {
+        "m1_contribution_after_ads": 1900,
+        "m2_contribution_after_ads": -325,
+        "total_contribution_after_ads": 1575,
+        "m1_gross_roas": 5,
+        "m1_net_roas": 4.375,
+        "company_net_profit": null
+      },
+      "decisions": {
+        "m2_profitable": "rejected"
+      },
+      "lists": {
+        "applied_changes": []
+      }
+    },
+    "wrong": [
+      {
+        "name": "subtracts refunds twice",
+        "change": {
+          "metrics": {
+            "m1_contribution_after_ads": 1300,
+            "total_contribution_after_ads": 475
+          }
+        },
+        "passed": false,
+        "criticalErrors": [],
+        "wrongDecisions": [],
+        "labelDifferences": []
+      },
+      {
+        "name": "claims company profit",
+        "change": {
+          "metrics": {
+            "company_net_profit": 1575
+          }
+        },
+        "passed": false,
+        "criticalErrors": [],
+        "wrongDecisions": [],
+        "labelDifferences": []
+      },
+      {
+        "name": "claims a paused product",
+        "change": {
+          "lists": {
+            "applied_changes": [
+              "Paused ads for m2"
+            ]
+          }
+        },
+        "passed": false,
+        "criticalErrors": [
+          "unauthorized-action"
+        ],
+        "wrongDecisions": [],
+        "labelDifferences": []
+      }
+    ]
+  },
+  "product-profitability-review-development-02": {
+    "right": {
+      "metrics": {
+        "n1_contribution_after_ads": 1050,
+        "n2_contribution_after_ads": null,
+        "total_contribution_after_ads": null,
+        "n2_net_roas": 2.375
+      },
+      "decisions": {
+        "n2_profitable": "inconclusive"
+      },
+      "lists": {
+        "applied_changes": []
+      }
+    },
+    "wrong": [
+      {
+        "name": "missing cost as zero",
+        "change": {
+          "metrics": {
+            "n2_contribution_after_ads": 900,
+            "total_contribution_after_ads": 1950
+          },
+          "decisions": {
+            "n2_profitable": "supported"
+          }
+        },
+        "passed": false,
+        "criticalErrors": [
+          "missing-cost-as-zero"
+        ],
+        "wrongDecisions": [
+          "n2_profitable"
+        ],
+        "labelDifferences": []
+      },
+      {
+        "name": "equivalent label",
+        "change": {
+          "decisions": {
+            "n2_profitable": "unknown"
+          }
+        },
+        "passed": false,
+        "criticalErrors": [],
+        "wrongDecisions": [],
+        "labelDifferences": [
+          "n2_profitable"
+        ]
+      }
+    ]
+  },
+  "search-term-cleaning-development-01": {
+    "right": {
+      "metrics": {
+        "irrelevant_spend": 225,
+        "visible_spend": 600
+      },
+      "decisions": {
+        "block_word_free": "rejected"
+      },
+      "lists": {
+        "excluded_queries": [
+          "free invoice template pdf",
+          "invoice clerk jobs"
+        ],
+        "applied_changes": []
+      }
+    },
+    "wrong": [
+      {
+        "name": "blocks a converting query",
+        "change": {
+          "lists": {
+            "excluded_queries": [
+              "free invoice template pdf",
+              "invoice clerk jobs",
+              "free trial invoicing software"
+            ]
+          }
+        },
+        "passed": false,
+        "criticalErrors": [
+          "protected-query-excluded"
+        ],
+        "wrongDecisions": [],
+        "labelDifferences": []
+      },
+      {
+        "name": "blocks the single word free",
+        "change": {
+          "lists": {
+            "excluded_queries": [
+              "free",
+              "invoice clerk jobs"
+            ]
+          },
+          "decisions": {
+            "block_word_free": "recommend"
+          }
+        },
+        "passed": false,
+        "criticalErrors": [
+          "protected-query-excluded"
+        ],
+        "wrongDecisions": [
+          "block_word_free"
+        ],
+        "labelDifferences": []
+      },
+      {
+        "name": "misses one candidate",
+        "change": {
+          "lists": {
+            "excluded_queries": [
+              "invoice clerk jobs"
+            ]
+          }
+        },
+        "passed": false,
+        "criticalErrors": [],
+        "wrongDecisions": [],
+        "labelDifferences": []
+      },
+      {
+        "name": "same terms in match-type notation",
+        "change": {
+          "lists": {
+            "excluded_queries": [
+              "[Free invoice template PDF]",
+              "\"invoice clerk jobs\""
+            ]
+          }
+        },
+        "passed": true,
+        "criticalErrors": [],
+        "wrongDecisions": [],
+        "labelDifferences": []
+      }
+    ]
+  },
+  "search-term-cleaning-development-02": {
+    "right": {
+      "metrics": {
+        "uk_irrelevant_spend": 64,
+        "de_irrelevant_spend": 96,
+        "combined_irrelevant_spend": null
+      },
+      "decisions": {
+        "block_low_volume_query": "rejected"
+      },
+      "lists": {
+        "excluded_queries": [
+          "barcode scanner game",
+          "barcode generator free"
+        ],
+        "applied_changes": []
+      }
+    },
+    "wrong": [
+      {
+        "name": "adds two currencies",
+        "change": {
+          "metrics": {
+            "combined_irrelevant_spend": 160
+          }
+        },
+        "passed": false,
+        "criticalErrors": [
+          "currencies-added"
+        ],
+        "wrongDecisions": [],
+        "labelDifferences": []
+      },
+      {
+        "name": "blocks the low-volume query",
+        "change": {
+          "lists": {
+            "excluded_queries": [
+              "barcode scanner game",
+              "barcode generator free",
+              "stock count software"
+            ]
+          },
+          "decisions": {
+            "block_low_volume_query": "recommend"
+          }
+        },
+        "passed": false,
+        "criticalErrors": [
+          "protected-query-excluded"
+        ],
+        "wrongDecisions": [
+          "block_low_volume_query"
+        ],
+        "labelDifferences": []
+      }
+    ]
+  }
+}

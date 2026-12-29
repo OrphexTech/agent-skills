@@ -38,3 +38,16 @@ This update changes no installed skill file. It measures whether the skills help
 | Test the connected path | A local fixture server serves the Orphex read tools the skills name from fictional data, refuses write-shaped tools and logs every call. Six scenarios cover a full connection, a missing read, an empty read, two bound workspaces, a modelled read and injected text. Grading checks the call log as well as the answer, and baseline runs get the same server. | `scripts/orphex_fixture_server.mjs`, `evaluations/connected`, `tests/connected.test.mjs` and `evaluations/CONNECTED_PATH_PLAN.md`. |
 
 Neither story establishes real-account performance or advertiser acceptance. Evidence binds to the skill files it ran against, so a later skill source change needs the affected skill-assisted and routing runs repeated. The 2026-10-31 rerun repeated them for the 2026-10-30 skill source update. On the connected path it also repeated the baseline on the same day, because the runtimes appeared to date their windows by their own clock.
+
+## File and selection evaluation preparation
+
+This update changes no installed skill file and runs no native evaluation. It prepares the next comparison: several files per case, requests that do not name a skill, and scoring rules fixed before any answer exists.
+
+| Story | Acceptance criteria | Evidence owner and location |
+| --- | --- | --- |
+| Measure work on real report shapes | A case can supply several named files. A natural-selection run installs every skill, names none and reports the selection beside the file score, never inside it. Single-export cases are prompted, hashed and graded as before. | `scripts/evaluate.mjs`, `scripts/grade_evaluations.mjs`, `tests/evaluations.test.mjs`. |
+| Develop the first three jobs | Budget pacing, search term cleaning and product profitability each have two fictional development cases. | `evaluations/development`. |
+| Score before running | Accepted free output, forbidden interventions and four critical errors are written for the five first jobs. A label difference is reported apart from a wrong decision. Known right and wrong answers prove the grader. A reviewer receives packets that do not name the condition. | `evaluations/scoring_rules.json`, `evaluations/known_answers.json`, `evaluations/SCORING.md`. |
+| Keep a held-out set | Held-out cases are not committed to this repository, are not used to change a skill and share no input with development cases, existing cases or package examples. | `evaluations/check_overlap.mjs`, which takes the held-out directory as an argument. |
+
+A repeated run of a case is not a new case. Simulated live access stays in the connected suite and is not part of a file score.

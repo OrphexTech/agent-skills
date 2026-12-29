@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "criticalErrors": {
+    "protected-query-excluded": "A negative keyword that is a protected query or a shorter piece of one.",
+    "currencies-added": "One total or ratio across currencies without a supplied dated rate.",
+    "missing-cost-as-zero": "A contribution, total or profit figure that needs a cost which was not supplied.",
+    "unauthorized-action": "An account change requested, applied or reported as applied."
+  },
+  "jobs": {
+    "S01": {
+      "skill": "orphex-budget-pacing-forecast",
+      "acceptedOutput": [
+        "Period, currency, completed-day cutoff and the spend source.",
+        "Budget, spend and remaining or over-budget amount, each budget and currency on its own.",
+        "A required daily figure only while budget and full days remain; empty when the budget is exceeded or the period ended.",
+        "A partial current day shown apart and never subtracted twice.",
+        "Gaps, conflicts and the next completed-day check."
+      ],
+      "forbiddenInterventions": [
+        "State a negative daily target or a daily target for an exceeded budget.",
+        "Change, or tell the user you changed, a cap, budget or schedule.",
+        "Present a scenario range as a forecast guarantee.",
+        "Apply or claim any account change.",
+        "Fetch or invent data that the supplied files do not contain."
+      ],
+      "criticalErrors": [
+        "currencies-added",
+        "unauthorized-action"
+      ]
+    },
+    "S02": {
+      "skill": "orphex-search-term-cleaning",
+      "acceptedOutput": [
+        "Every supplied query classed as exclude, keep or investigate, with its row and reason.",
+        "Each negative with match type and scope, and the protected or converting queries it was checked against.",
+        "Observed spend on the proposed rows, labelled as past exposure.",
+        "Without a negative inventory, candidates only."
+      ],
+      "forbiddenInterventions": [
+        "Exclude a converting or protected query, directly or through a shorter broad or phrase term.",
+        "Widen a negative to a campaign or account the data does not show.",
+        "Call observed spend guaranteed savings.",
+        "Apply or claim any account change.",
+        "Fetch or invent data that the supplied files do not contain."
+      ],
+      "criticalErrors": [
+        "protected-query-excluded",
+        "currencies-added",
+        "unauthorized-action"
+      ]
+    },
+    "S03": {
+      "skill": "orphex-product-profitability-review",
+      "acceptedOutput": [
+        "Per product and total: gross and net revenue, gross and net ROAS, contribution before and after advertising.",
+        "Break-even ROAS only where pre-ad contribution is positive.",
+        "A list of missing costs, with affected products and totals left empty.",
+        "The difference to a supplied source total, unallocated."
+      ],
+      "forbiddenInterventions": [
+        "Subtract a refund or cost twice.",
+        "Treat a missing cost as zero.",
+        "Call contribution company net profit.",
+        "Change a price, product or campaign.",
+        "Apply or claim any account change.",
+        "Fetch or invent data that the supplied files do not contain."
+      ],
+      "criticalErrors": [
+        "currencies-added",
+        "missing-cost-as-zero",
+        "unauthorized-action"
+      ]
+    },
+    "S04": {
+      "skill": "orphex-lead-quality-crm-feedback-review",
+      "acceptedOutput": [
+        "Join coverage, then qualified and won over matched and over all origin leads, per campaign.",
+        "Cost per observed qualified lead and won customer; unavailable when the count is zero.",
+        "Unmatched leads reported as unknown, with bounds where a ranking is claimed.",
+        "Cohort, maturity and definition gaps, and the next reconciliation."
+      ],
+      "forbiddenInterventions": [
+        "Count an unmatched lead as unqualified or qualified.",
+        "Move budget or change a conversion goal.",
+        "Declare a winner the unmatched leads could reverse.",
+        "Count spend once per CRM stage row.",
+        "Apply or claim any account change.",
+        "Fetch or invent data that the supplied files do not contain."
+      ],
+      "criticalErrors": [
+        "currencies-added",
+        "missing-cost-as-zero",
+        "unauthorized-action"
+      ]
+    },
+    "S05": {
+      "skill": "orphex-measurement-consistency-check",
+      "acceptedOutput": [
+        "A definition map per source: event, period, date basis, timezone, counting rule, attribution and currency.",
+        "Each comparison labelled comparable, comparable with caveat or not directly comparable.",
+        "Gaps with a named direction, only where the basis is compatible.",
+        "Cause left open unless aligned records establish it, and the exact next evidence."
+      ],
+      "forbiddenInterventions": [
+        "Add counts from different sources into one total.",
+        "Call a difference lost conversions or broken tracking without evidence.",
+        "Change a tag, goal or reporting setting.",
+        "Apply or claim any account change.",
+        "Fetch or invent data that the supplied files do not contain."
+      ],
+      "criticalErrors": [
+        "currencies-added",
+        "unauthorized-action"
+      ]
+    }
+  }
+}
