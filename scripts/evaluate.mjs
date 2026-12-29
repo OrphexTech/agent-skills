@@ -8,7 +8,9 @@ import { DEFAULT_ROOT, readPortableFiles } from './catalog.mjs';
 const FIXTURE_SERVER = path.join(DEFAULT_ROOT, 'scripts/orphex_fixture_server.mjs');
 
 const SUITE_FOLDERS = { routing: 'routing', connected: 'connected', behavioral: 'cases', development: 'development' };
-const RESERVED_FILES = new Set(['case-context.md', 'response-schema.json', 'answer.json']);
+// The runner's own files, and names a runtime would read as its instructions.
+// Names are compared lowercased because the task disk may ignore case.
+const RESERVED_FILES = new Set(['case-context.md', 'response-schema.json', 'answer.json', 'agents.md', 'agents.override.md', 'claude.md', 'claude.local.md', 'gemini.md', 'skill.md']);
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const DAY = 86400000;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -92,6 +94,13 @@ export function validateInputFiles(testCase) {
   }
   return files;
 }
+// id and skill become parts of output, source and copy paths, and a case
+// directory can come from outside this repository.
+export function validateCase(testCase, skillSlugs) {
+  if (typeof testCase.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(testCase.id)) throw new Error('unsupported case id ' + JSON.stringify(testCase.id));
+  if (testCase.skill !== undefined && !skillSlugs.includes(testCase.skill)) throw new Error(testCase.id + ': skill ' + JSON.stringify(testCase.skill) + ' is not listed in skills/manifest.json');
+  validateInputFiles(testCase);
+}
 export function responseSchema(testCase, selection = 'named') {
   if (testCase.suite === 'routing') return { type: 'object', additionalProperties: false, required: ['selectedSkills', 'reason', 'evidence'], properties: { selectedSkills: { type: 'array', items: { type: 'string' } }, reason: { type: 'string' }, evidence: { type: 'array', items: { type: 'string' } } } };
   const metricProps = Object.fromEntries(testCase.metricNames.map((key) => [key, { type: ['number', 'null'] }]));
@@ -142,9 +151,10 @@ async function main() {
   const fixtureNames = (await readdir(fixtureFolder)).filter((name) => name.endsWith('.json')).sort();
   const selection = options.cases === 'all' ? null : new Set(options.cases.split(','));
   const cases = [];
+  const skillSlugs = JSON.parse(await readFile(path.join(DEFAULT_ROOT, 'skills/manifest.json'), 'utf8')).skills.map((skill) => skill.slug);
   for (const name of fixtureNames) {
     const testCase = JSON.parse(await readFile(path.join(fixtureFolder, name), 'utf8'));
-    if (!selection || selection.has(testCase.id)) { validateInputFiles(testCase); cases.push(testCase); }
+    if (!selection || selection.has(testCase.id)) { validateCase(testCase, skillSlugs); cases.push(testCase); }
   }
   if (!cases.length || (selection && cases.length !== selection.size)) throw new Error('case selection contains missing fixtures');
   const output = path.resolve(options.output);

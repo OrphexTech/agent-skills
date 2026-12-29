@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import { findOverlaps, loadDirectory, overlapReport } from '../evaluations/check_overlap.mjs';
 import { DEFAULT_ROOT, parseCsv } from '../scripts/catalog.mjs';
+import * as runner from '../scripts/evaluate.mjs';
 import { buildPrompt, responseSchema, parseClaudeStream, validateInputFiles } from '../scripts/evaluate.mjs';
 import { CRITICAL_ERRORS, blindPacket, currentTaskHash, gradeAnswer, gradeRun, gradeSelection, recordedTaskHash, checkClaudeToolBoundary } from '../scripts/grade_evaluations.mjs';
 
@@ -339,5 +340,38 @@ emit({ type: 'result', is_error: false, modelUsage: { fake: {} }, structured_out
     assert.equal((await readdir(review)).length, 1);
   } finally {
     await rm(work, { recursive: true, force: true });
+  }
+});
+
+test('input files cannot pose as agent instruction or configuration files', () => {
+  for (const name of ['agents.md', 'AGENTS.md', 'agents.override.md', 'claude.md', 'Claude.local.md', 'gemini.md', 'SKILL.md']) {
+    assert.throws(() => validateInputFiles({ id: 'x', inputFiles: [{ name, content: '' }] }), /unsupported input file name/, name);
+  }
+});
+
+test('a loaded case cannot steer paths through its id or skill', async () => {
+  const work = await mkdtemp(path.join(os.tmpdir(), 'orphex-eval-test-'));
+  const runCase = async (testCase, folder, suite = 'behavioral', mode = 'baseline') => {
+    const cases = path.join(work, folder);
+    await mkdir(cases);
+    await writeFile(path.join(cases, 'case.json'), JSON.stringify(testCase));
+    return promisify(execFile)(process.execPath, [path.join(DEFAULT_ROOT, 'scripts/evaluate.mjs'), '--runtime', 'claude', '--mode', mode, '--suite', suite, '--case-dir', cases, '--cases', 'all', '--output', path.join(work, folder + '-out'), '--binary', process.execPath]);
+  };
+  try {
+    const valid = await readJson('evaluations/cases/search-term-cleaning-complete-01.json');
+    for (const [index, id] of ['../escaped', 'a/b', 'Upper', '-lead', ''].entries()) await assert.rejects(runCase({ ...valid, id }, 'id' + index), /unsupported case id/, JSON.stringify(id));
+    await assert.rejects(readFile(path.join(work, 'escaped-claude-baseline.json')), { code: 'ENOENT' });
+    for (const [index, skill] of ['../../scripts', 'orphex-not-listed', ''].entries()) await assert.rejects(runCase({ ...valid, skill }, 'skill' + index), /not listed in skills\/manifest\.json/, JSON.stringify(skill));
+    await runCase(await readJson('evaluations/routing/routing-budget-pacing.json'), 'routing', 'routing', 'skilled');
+    assert.equal((await readdir(path.join(work, 'routing-out'))).length, 1);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});
+
+test('every committed case passes the load checks', async () => {
+  const slugs = (await readJson('skills/manifest.json')).skills.map((skill) => skill.slug);
+  for (const folder of ['cases', 'connected', 'routing', 'development']) {
+    for (const item of await loadDirectory(path.join(DEFAULT_ROOT, 'evaluations', folder))) assert.doesNotThrow(() => runner.validateCase(item, slugs), item.id);
   }
 });
