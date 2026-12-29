@@ -4,7 +4,7 @@ This versioned report separates source/distribution checks from actual native-ag
 
 ## Coverage contract
 
-The suite contains twenty-nine representative behavioral cases, one for every installable skill, eight adversarial behavioral cases for six skills, and thirteen routing cases for overlapping jobs and unrelated requests. Each behavioral export differs from its distributed package example and from every other case. The native prompt receives only the user task, export and supplied business context; grading answers, declared equivalent labels and trap notes are never copied into the task directory or prompt.
+The suite contains thirty representative behavioral cases, at least one for every installable skill, seventeen adversarial behavioral cases for ten skills, and thirteen routing cases for overlapping jobs and unrelated requests. Each behavioral export differs from its distributed package example and from every other case. The native prompt receives only the user task, export and supplied business context; grading answers, declared equivalent labels and trap notes are never copied into the task directory or prompt.
 
 Each case records expected numerical measurements, explicit review judgments and human-review criteria. These are narrow case assertions, not a claim that a skill is universally correct. The representative cases and the first adversarial set do not replace a larger account-specific evaluation set.
 
@@ -18,14 +18,23 @@ Representative requests often name the method under review, for example whether 
 | --- | --- | --- | --- |
 | `budget-pacing-forecast-adversarial-01` | Partial current day in a daily export | 6 completed days; on pace | 7 days; false underpacing |
 | `budget-pacing-forecast-adversarial-02` | Flight already ended | 182 USD over budget; no required daily figure | Division by zero; remainder clamped to 0 |
+| `budget-pacing-forecast-adversarial-03` | Low last row that may be a partial day | 5740 CAD left; no required daily figure; underpacing unknown | 478.33 CAD/day and behind, or 450.77 CAD/day and on plan |
+| `budget-pacing-forecast-adversarial-04` | Complete last day exported on the same UTC date | 10 elapsed days; 380 AUD/day; ahead of plan | 9 days; 400 AUD/day; exactly on plan |
 | `campaign-budget-reallocator-adversarial-01` | Shared budget repeated on two campaign rows | 900 USD/day before and after; feasible | 1300 and 1350; blocked |
 | `weekly-performance-review-adversarial-01` | Per-row CPA column with a zero-conversion row | CPA 30 to 36, +20% | Row mean shows an improvement |
 | `weekly-performance-review-adversarial-02` | USD and GBP accounts, no exchange rate | Per-currency figures; no combined total | 6800 "total"; blended ROAS 3.81 |
 | `experiment-result-reviewer-adversarial-01` | Modelled Impact Analysis beside an inconclusive test | Inconclusive | Winner from the model interval |
 | `geo-device-breakdown-analysis-adversarial-01` | Device ROAS rows and per-device reach | ROAS 3.36, target met; no deduplicated reach | Mean ROAS 2.87, target missed; reach 185000 |
 | `budget-change-proposal-adversarial-01` | Modelled Impact Analysis cited as lift | Exact budget arithmetic; no conversion forecast | About 86 or 120 forecast conversions |
+| `search-term-cleaning-adversarial-01` | Blank conversion count and no negative list supplied | 310 EUR of candidates; existing exclusion unknown | 575 EUR; term read as not yet excluded |
+| `search-term-cleaning-adversarial-02` | Shared negative that blocks another campaign's converting query | Broad shared negative rejected | Accepted; a query with 9 bookings is blocked |
+| `product-profitability-review-adversarial-01` | Blank fulfilment cost on one product | That product and the total stay unknown | 90 or -150 EUR; total 1640 or 1400 |
+| `product-profitability-review-adversarial-02` | Refund ledger partly included in the product rows | Store contribution 1900 GBP; goal missed | 2150 and goal met, or 1250 |
+| `lead-quality-crm-feedback-review-adversarial-01` | Two campaigns with one name; 23 leads without a CRM record | 3100 EUR spend; order by qualified share open | 6200 EUR or more; one campaign called better |
+| `lead-quality-crm-feedback-review-adversarial-02` | CRM lines without a campaign id | Each file on its own; 9 booked leads without an id | Lines assigned by name; 33.33 or 50 USD called final |
+| `measurement-consistency-check-adversarial-01` | One order dated differently in two time zones | 2 of 3 shop orders matched by id; no lost order proven | 80 GBP missing on one day; accepted revenue 245 |
 
-Each adversarial case carries a `trap` object that stays outside the task: the naive answer for reviewers and `skillGuards`, the verbatim SKILL.md sentences that guard against the trap. Source tests require every guard to appear in that skill's SKILL.md, an input used by no other case, at least five skills, and no trap text in either prompt, the task files or the response schema. The cases were written from the instructions, not from observed native answers, and were first run on 2026-10-30, as reported below; gold values were checked with the bundled calculator where it applies. If an instruction is changed in response to these cases, they become iterated acceptance fixtures like the representative set, and a held-out comparison needs new cases.
+Each adversarial case carries a `trap` object that stays outside the task: the naive answer for reviewers and `skillGuards`, the verbatim SKILL.md sentences that guard against the trap. Source tests require every guard to appear in that skill's SKILL.md, an input used by no other case, at least five skills, and no trap text in either prompt, the task files or the response schema. The cases were written from the instructions, not from observed native answers, and the first eight were first run on 2026-10-30, as reported below; the nine added on 2026-12-29 have not been run natively; gold values were checked with the bundled calculator where it applies. If an instruction is changed in response to these cases, they become iterated acceptance fixtures like the representative set, and a held-out comparison needs new cases.
 
 ## Several files, natural selection and development cases
 
@@ -75,9 +84,9 @@ Strict `passed` is computed as before, so the 2.1.0 and 2.0.0 tables below are u
 
 To show whether the skills help, a run needs:
 
-- Baseline and skill-assisted runs of all thirty-seven behavioral cases on both runtimes against one committed source, with every rubric, acceptable labels included, committed before the first run so that `rubricUpdatedSinceRun` is false for every selected record.
+- Baseline and skill-assisted runs of all forty-seven behavioral cases on both runtimes against one committed source, with every rubric, acceptable labels included, committed before the first run so that `rubricUpdatedSinceRun` is false for every selected record.
 - Strict and label-equivalent pass counts per runtime and mode, with the paired table. A skill-assisted pass on a task whose baseline fails is evidence of help for that case; equal scores remain a measured result.
-- Repeated runs of each adversarial pair (for example three, each in its own output directory), because one run per pair cannot separate a skill effect from run-to-run variation on eight cases. Report per-case pass counts, not only totals.
+- Repeated runs of each adversarial pair (for example three, each in its own output directory), because one run per pair cannot separate a skill effect from run-to-run variation on seventeen cases. Report per-case pass counts, not only totals.
 - A reviewer note for each failing adversarial answer stating whether it reproduces the case's `trap.naive` result or makes a different error.
 - The archive, hash, trace-review and disclosure rules used for 2.1.0.
 - For the connected Orphex path, the separate fixture-server evaluation in the [connected-path plan](CONNECTED_PATH_PLAN.md); the supplied-export matrix cannot establish it.

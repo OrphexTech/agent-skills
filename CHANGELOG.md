@@ -5,7 +5,13 @@
 - Pacing reports the amount over budget in `over_budget` and gives no daily target once a budget is overspent.
 - The bundled calculator can read one raw CSV export of daily spend, Google Ads search terms or SKU inputs with English or Turkish headings (`read-csv`), and lists every row it leaves out with the reason.
 - Every skill describes a portable decision record the user can keep, and how to compare it with a new file as new, continuing, resolved or data missing. A finding whose target alone changed stays continuing and is judged again against the new target. Merchant Feed Health Check shows a worked four-state example.
-- Evaluation: several files per case, natural-language skill selection, development cases for budget pacing, search term cleaning and product profitability, fixed scoring rules and blinded review packets. No native run is reported for this update.
+- Five skills can combine several files on a shared id: budget pacing, search term cleaning, product profitability, lead quality and measurement consistency. The calculator's new `join` counts each amount once, shows match rates and unmatched rows, and stops on an unsafe key; `order-check` reports an order only when unmatched records or unallocated amounts cannot reverse it. `read-csv` also reads budget and lead-quality files. Measurement consistency has no calculator copy and joins by hand.
+- Budget pacing reads dated spend rows, keeps the last complete day, today so far and any overspend in separate rows, and uses working days or daily weights only when supplied. It does not guess an unknown cutoff or a missing day.
+- Product contribution shows gross and net ROAS side by side, contribution before and after ads and break-even net ROAS. It lists missing costs instead of failing, and keeps refunds and costs that no product carries on their own line.
+- Search Term Cleaning sorts queries into candidate, protected and uncertain, with a review CSV and an optional negative keyword list. A conflict check done by hand refuses negatives that block converting or protected queries, and shows how far a shared list reaches.
+- Every skill makes no connector call when the user limits it to the data they supplied.
+- The skills.sh repository page groups the skills by primary category, and the README links to it.
+- Evaluation: several files per case, natural-language skill selection, development cases for budget pacing, search term cleaning and product profitability, fixed scoring rules, blinded review packets and nine more adversarial cases. No native run is reported for this update.
 - Not released: `metadata.version` stays 2.1.0.
 
 ## Evaluation harness update - 2026-11-01
