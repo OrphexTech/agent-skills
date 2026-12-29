@@ -302,3 +302,19 @@ test('every skill shares one connection-first section before its method', async 
     assert.equal(paragraphs[2], close, slug);
   }
 });
+
+test('skills.sh.json lists every skill once, in the group of its primary category', async () => {
+  const groupTitles = {
+    'reporting-diagnostics': 'Reporting & Diagnostics',
+    'campaign-optimization': 'Campaign Optimization',
+    'creative-messaging': 'Creative & Messaging',
+    'budget-growth': 'Budget & Growth',
+    'measurement-data-quality': 'Measurement & Data Quality',
+    'conversion-experiments': 'Conversion & Experiments'
+  };
+  const manifest = JSON.parse(await readFile(path.join(repositoryRoot, 'skills/manifest.json'), 'utf8'));
+  const { groupings } = JSON.parse(await readFile(path.join(repositoryRoot, 'skills.sh.json'), 'utf8'));
+  const listed = groupings.flatMap((group) => group.skills.map((slug) => slug + ' in ' + group.title));
+  const expected = manifest.skills.map((entry) => entry.slug + ' in ' + groupTitles[entry.category]);
+  assert.deepEqual(listed.sort(), expected.sort());
+});
