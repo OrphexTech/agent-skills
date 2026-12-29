@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="334" viewBox="0 0 420 334" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<rect x="0.5" y="0.5" width="419" height="333" rx="8" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="20" y="34" font-size="17" font-weight="700" fill="#1f2328">One candidate, one query to keep</text>
+<text x="32" y="78" font-size="15" font-weight="700" fill="#9a6700">Negative candidate: exact, this ad group</text>
+<text x="32" y="101" font-size="15" font-weight="400" fill="#1f2328">“free spreadsheet template”</text>
+<text x="32" y="124" font-size="15" font-weight="400" fill="#1f2328">CSV data row 1, c1/ag1</text>
+<text x="32" y="147" font-size="15" font-weight="400" fill="#1f2328">USD 90 spent, 60 clicks, 0 demos</text>
+<rect x="20" y="52" width="4" height="109" fill="#9a6700"/>
+<text x="32" y="205" font-size="15" font-weight="700" fill="#1a7f37">Protected: do not exclude</text>
+<text x="32" y="228" font-size="15" font-weight="400" fill="#1f2328">“acme budget software”</text>
+<text x="32" y="251" font-size="15" font-weight="400" fill="#1f2328">CSV data row 2, c1/ag1</text>
+<text x="32" y="274" font-size="15" font-weight="400" fill="#1f2328">USD 200 spent, 100 clicks, 10 demos</text>
+<rect x="20" y="179" width="4" height="109" fill="#1a7f37"/>
+<text x="20" y="316" font-size="13" font-weight="400" fill="#59636e">Fictional data. Past spend is not a saving.</text>
+</svg>
