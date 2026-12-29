@@ -10,8 +10,8 @@ The CSV template is a preparation aid, not a demand to discard a usable existing
 | `period` | Yes | Date interval and date basis documented separately |
 | `event` | Yes | Named event/outcome |
 | `count` | Yes | Reported count; may be fractional attribution credits |
-| `count_basis` | Yes | Event or identity counting rule |
-| `attribution` | Yes | Named attribution basis/window |
+| `count_basis` | Yes | Event or identity counting rule, and which statuses count |
+| `attribution` | Yes | Named attribution basis/window, and whether dates mark the click, event or order |
 
 ## Several files with a shared id
 
@@ -19,7 +19,7 @@ Row-level exports can replace the totals above when each one carries the same no
 
 ## Non-CSV context
 
-Supply the question, source/grain, exact dates and date basis, timezone, currency where relevant, outcome/count definition, refresh and maturity where relevant, and the task-specific configuration described in SKILL.md. Ask only for gaps that affect the requested result. Report available bounded findings while clearly withholding unsupported decisions. An export never proves that the skill fetched live data or received write permission.
+Supply the question, source/grain, exact dates and date basis, timezone, currency where relevant, outcome/count definition, refresh and maturity where relevant, and the task-specific configuration described in SKILL.md. Ask only for gaps that affect the requested result. Report available bounded findings while clearly withholding unsupported decisions. Records that can explain a difference, such as a list of cancelled orders or order ids with both dates, belong here too; without them the explained part stays empty. An export never proves that the skill fetched live data or received write permission.
 
 ## Complete fictional example context
 
