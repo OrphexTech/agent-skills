@@ -237,25 +237,64 @@ def pacing(data):
             "assumption": "supplied future daily bounds; linear scenario is not a spend guarantee; actual spend can exceed remaining budget"}
 
 
+LEDGER = ["gross_revenue", "discounts", "refunds", "cost_of_goods", "fulfilment", "payment_fees", "ad_spend"]
+
+
+def ledger_line(amounts):
+    """Contribution arithmetic for one product or total; an unknown amount (None) empties what needs it."""
+    def less(start, *names):
+        return None if start is None or any(amounts[name] is None for name in names) else start - sum(amounts[name] for name in names)
+
+    def ratio(top, bottom):
+        return float(top / bottom) if top is not None and bottom else None
+
+    gross, ads = amounts["gross_revenue"], amounts["ad_spend"]
+    net = less(gross, "discounts", "refunds")
+    before = less(net, "cost_of_goods", "fulfilment", "payment_fees")
+    after = less(before, "ad_spend")
+    shown = {"gross_revenue": gross, "net_revenue": net, "ad_spend": ads, "contribution_before_ads": before, "contribution_after_ads": after}
+    return {**{name: None if value is None else float(value) for name, value in shown.items()},
+            "contribution_margin": ratio(after, net), "gross_roas": ratio(gross, ads), "net_roas": ratio(net, ads),
+            "break_even_net_roas": ratio(net, before) if before is not None and before > 0 else None}
+
+
+def check_source(source, sums):
+    """Compare supplied source totals with the products; the difference stays one line, never spread."""
+    checks = {}
+    for name, total in source.items():
+        gap = None if sums[name] is None else total - sums[name]
+        status = "unknown-product-amount-missing" if gap is None else "products-exceed-source" if gap < 0 else "unallocated" if gap else "matches"
+        checks[name] = {"source_total": float(total), "products_total": None if gap is None else float(sums[name]), "unallocated": None if gap is None else float(gap), "status": status}
+    return checks
+
+
 def profitability(data):
     rows = rows_of(data, "products")
     if not isinstance(rows, list) or not rows:
         raise InputError("products must be a non-empty array")
     currency = single_currency(rows)
-    ids = [row.get("id") for row in rows]
+    ids = [row.get("id") or row.get("product_id") for row in rows]
     if len(set(ids)) != len(ids) or any(not item for item in ids):
         raise InputError("product IDs must be unique")
-    results = []
-    for row in rows:
-        values = {key: number(row.get(key), key) for key in ["gross_revenue", "discounts", "refunds", "cost_of_goods", "fulfilment", "payment_fees", "ad_spend"]}
-        net = values["gross_revenue"] - values["discounts"] - values["refunds"]
-        if net < 0:
+    supplied = data.get("source_totals") or {}
+    if not isinstance(supplied, dict) or any(name not in LEDGER for name in supplied):
+        raise InputError("source_totals must map these fields to amounts: " + ", ".join(LEDGER))
+    source = {name: number(value, "source_totals." + name) for name, value in supplied.items()}
+    results, missing, sums = [], [], dict.fromkeys(LEDGER, Decimal(0))
+    for item, row in zip(ids, rows):
+        values = {key: None if row.get(key) in (None, "") else number(row[key], key) for key in LEDGER}
+        line = ledger_line(values)
+        if line["net_revenue"] is not None and line["net_revenue"] < 0:
             raise InputError("discounts and refunds cannot exceed gross revenue in this simple same-period ledger")
-        contribution = net - values["cost_of_goods"] - values["fulfilment"] - values["payment_fees"] - values["ad_spend"]
-        results.append({"id": row["id"], "net_revenue": float(net), "contribution_after_ads": float(contribution),
-                        "contribution_margin": float(contribution / net) if net else None,
-                        "observed_roas": float(net / values["ad_spend"]) if values["ad_spend"] else None})
-    return {"currency": currency, "products": results, "total_contribution_after_ads": float(sum((Decimal(str(row["contribution_after_ads"])) for row in results), Decimal(0))),
+        unknown = [key for key in LEDGER if values[key] is None]
+        if unknown:
+            missing.append({"id": item, "fields": unknown})
+        sums = {key: None if None in (sums[key], values[key]) else sums[key] + values[key] for key in LEDGER}
+        results.append({"id": item, **line, "observed_roas": line["net_roas"]})
+    totals, checks = ledger_line(sums), check_source(source, sums)
+    settled = checks and all(check["status"] in ("matches", "unallocated") for check in checks.values())
+    return {"currency": currency, "products": results, "missing_amounts": missing, "totals": totals, "total_contribution_after_ads": totals["contribution_after_ads"],
+            "source_check": checks, "totals_with_unallocated": ledger_line({**sums, **source}) if settled else None,
             "scope": "supplied same-period costs and revenue; tax, overhead, returns lag and customer lifetime value are not inferred"}
 
 

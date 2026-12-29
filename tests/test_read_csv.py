@@ -119,18 +119,20 @@ class ReadCsvTests(unittest.TestCase):
         self.assertEqual(result['totals']['gross_revenue']['value'], 8000)
         self.assertIsNone(result['totals']['cost_of_goods']['value'])
         self.assertEqual(result['totals']['cost_of_goods']['by_currency'], {'TRY': 3000})
-        products = [{**row, 'id': row['product_id']} for row in result['rows']]
-        self.assertEqual(m.profitability({'products': products[:1]})['total_contribution_after_ads'], -250)
-        with self.assertRaisesRegex(m.InputError, 'cost_of_goods is missing'):
-            m.profitability({'products': products})
+        calculated = m.profitability({'products': result['rows']})
+        self.assertEqual([row['contribution_after_ads'] for row in calculated['products']], [-250, None])
+        self.assertEqual([row['net_revenue'] for row in calculated['products']], [5000, 2000])
+        self.assertEqual(calculated['missing_amounts'], [{'id': 'sku-c', 'fields': ['cost_of_goods']}])
+        self.assertIsNone(calculated['total_contribution_after_ads'])
 
     def test_products_english_template_feeds_the_existing_calculator(self):
         result = self.read('products', PRODUCTS_EN)
         self.assertEqual(self.counts(result), (2, 1, 0))
         self.assertEqual(result['missing_columns'], [])
         self.assertEqual({field: total['value'] for field, total in result['totals'].items()}, {'gross_revenue': 16000, 'discounts': 1000, 'refunds': 1500, 'cost_of_goods': 7000, 'fulfilment': 1400, 'payment_fees': 350, 'ad_spend': 3500})
-        calculated = m.profitability({'products': [{**row, 'id': row['product_id']} for row in result['rows']]})
-        self.assertEqual([row['contribution_after_ads'] for row in calculated['products']], [1500, -250])
+        calculated = m.profitability({'products': result['rows']})
+        self.assertEqual([(row['id'], row['contribution_after_ads']) for row in calculated['products']], [('sku-a', 1500), ('sku-b', -250)])
+        self.assertEqual(calculated, m.profitability({'products': [{**row, 'id': row['product_id']} for row in result['rows']]}))
 
     # Totals and currencies
 

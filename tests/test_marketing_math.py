@@ -139,6 +139,62 @@ class MarketingMathTests(unittest.TestCase):
         self.assertEqual(result['total_contribution_after_ads'], 30)
         self.assertAlmostEqual(result['products'][0]['observed_roas'], 4.25)
 
+    def product(self, name, *amounts):
+        return {'id': name, 'currency': 'TRY', **dict(zip(m.LEDGER, amounts))}
+
+    def test_profitability_names_gross_and_net_roas_and_contribution_before_and_after_ads(self):
+        result = m.profitability({'products': [self.product('p1', 6000, 0, 1000, 3000, 600, 150, 1500)]})
+        [row] = result['products']
+        self.assertEqual((row['gross_revenue'], row['net_revenue'], row['ad_spend']), (6000, 5000, 1500))
+        self.assertEqual((row['gross_roas'], round(row['net_roas'], 2), row['break_even_net_roas']), (4, 3.33, 4))
+        self.assertEqual((row['contribution_before_ads'], row['contribution_after_ads']), (1250, -250))
+        self.assertEqual(row['observed_roas'], row['net_roas'])
+        self.assertEqual(result['totals'], {name: value for name, value in row.items() if name not in ('id', 'observed_roas')})
+        self.assertEqual((result['missing_amounts'], result['source_check'], result['totals_with_unallocated']), ([], {}, None))
+        self.assertFalse([name for name in [*result, *row] if 'profit' in name])
+
+    def test_break_even_needs_positive_contribution_before_ads_and_roas_needs_spend(self):
+        loss, even, unadvertised = m.profitability({'products': [self.product('loss', 1000, 0, 0, 900, 100, 50, 200), self.product('even', 1000, 0, 0, 900, 50, 50, 200), self.product('free', 1000, 0, 0, 500, 0, 0, 0)]})['products']
+        self.assertEqual((loss['contribution_before_ads'], loss['break_even_net_roas']), (-50, None))
+        self.assertEqual((even['contribution_before_ads'], even['break_even_net_roas']), (0, None))
+        self.assertEqual((unadvertised['gross_roas'], unadvertised['net_roas'], unadvertised['contribution_after_ads'], unadvertised['break_even_net_roas']), (None, None, 500, 2))
+
+    def test_missing_amount_empties_only_what_needs_it(self):
+        full, no_fee, no_refund, no_ads = self.product('full', 900, 0, 100, 300, 50, 10, 200), self.product('fee', 900, 0, 100, 300, 50, '', 200), self.product('refund', 900, 0, None, 300, 50, 10, 200), self.product('ads', 900, 0, 100, 300, 50, 10)
+        result = m.profitability({'products': [full, no_fee, no_refund, no_ads]})
+        lines = {row['id']: row for row in result['products']}
+        self.assertEqual(lines['full']['contribution_after_ads'], 240)
+        self.assertEqual((lines['fee']['net_revenue'], lines['fee']['net_roas'], lines['fee']['contribution_before_ads'], lines['fee']['contribution_after_ads']), (800, 4, None, None))
+        self.assertEqual((lines['refund']['gross_roas'], lines['refund']['net_revenue'], lines['refund']['net_roas'], lines['refund']['contribution_after_ads']), (4.5, None, None, None))
+        self.assertEqual((lines['ads']['contribution_before_ads'], lines['ads']['gross_roas'], lines['ads']['contribution_after_ads']), (440, None, None))
+        self.assertEqual(result['missing_amounts'], [{'id': 'fee', 'fields': ['payment_fees']}, {'id': 'refund', 'fields': ['refunds']}, {'id': 'ads', 'fields': ['ad_spend']}])
+        self.assertEqual((result['totals']['gross_revenue'], result['totals']['net_revenue'], result['total_contribution_after_ads']), (3600, None, None))
+        for bad in [-1, 'n/a', True]:
+            with self.assertRaises(m.InputError):
+                m.profitability({'products': [{**full, 'fulfilment': bad}]})
+
+    def test_source_totals_keep_the_unallocated_part_on_its_own_line(self):
+        products = [self.product('p1', 6000, 0, 1000, 3000, 600, 150, 1500), self.product('p2', 4000, 200, 300, 1500, 400, 100, 500)]
+        alone = m.profitability({'products': products})
+        result = m.profitability({'products': products, 'source_totals': {'refunds': 1450, 'ad_spend': 2600, 'cost_of_goods': 4500}})
+        self.assertEqual({name: (check['products_total'], check['source_total'], check['unallocated'], check['status']) for name, check in result['source_check'].items()},
+                         {'refunds': (1300, 1450, 150, 'unallocated'), 'ad_spend': (2000, 2600, 600, 'unallocated'), 'cost_of_goods': (4500, 4500, 0, 'matches')})
+        # The lines per product and their total do not move; only the separate total carries the 750.
+        self.assertEqual((result['products'], result['totals']), (alone['products'], alone['totals']))
+        self.assertEqual((result['total_contribution_after_ads'], result['totals_with_unallocated']['contribution_after_ads']), (750, 0))
+        self.assertEqual((result['totals']['gross_roas'], round(result['totals_with_unallocated']['gross_roas'], 4)), (5, 3.8462))
+
+    def test_source_totals_that_cannot_be_settled_give_no_combined_total(self):
+        products = [self.product('p1', 6000, 0, 1000, 3000, 600, 150, 1500), self.product('p2', 4000, 200, 300, '', 400, 100, 500)]
+        over = m.profitability({'products': products[:1], 'source_totals': {'ad_spend': 1400}})
+        self.assertEqual((over['source_check']['ad_spend']['unallocated'], over['source_check']['ad_spend']['status'], over['totals_with_unallocated']), (-100, 'products-exceed-source', None))
+        # The gap would contain the missing cost, so it is neither unallocated nor a way to fill it in.
+        hidden = m.profitability({'products': products, 'source_totals': {'cost_of_goods': 5000}})
+        self.assertEqual((hidden['source_check']['cost_of_goods']['unallocated'], hidden['source_check']['cost_of_goods']['status'], hidden['totals_with_unallocated']), (None, 'unknown-product-amount-missing', None))
+        for source in [{'overhead': 10}, {'refunds': None}, {'refunds': -1}, [100]]:
+            with self.assertRaises(m.InputError):
+                m.profitability({'products': products, 'source_totals': source})
+
     def test_cohort_requires_common_mature_horizon(self):
         rows = [{'id': 'jan', 'currency': 'USD', 'customers': 100, 'observed_days': 90, 'revenue_at_common_horizon': 5000, 'acquisition_cost': 2000}]
         self.assertEqual(m.cohort({'common_observed_days': 30, 'cohorts': rows})['cohorts'][0]['observed_revenue_per_customer'], 50)
