@@ -87,6 +87,15 @@ class ReadCsvTests(unittest.TestCase):
         self.assertEqual(result['period']['missing_days'], [])
         self.assertEqual(result['totals']['spend'], {'value': 3000, 'currency': 'USD', 'by_currency': {'USD': 3000}, 'withheld_because': []})
 
+    def test_daily_rows_feed_pacing_unchanged(self):
+        days = [(24, '900,00'), (25, '950,00'), (26, '1.000,00'), (27, '1.050,00'), (28, '1.000,00'), (29, '1.100,00'), (30, '240,00')]
+        content = 'Gün;Kampanya;Para birimi;Maliyet\n' + ''.join('%d.10.2026;Sonbahar;TRY;%s\n' % day for day in days) + 'Toplam: Kampanyalar; --;TRY;6.240,00\n'
+        result = self.read('daily-spend', content)
+        self.assertEqual(self.counts(result), (7, 1, 0))
+        paced = m.pacing({'currency': 'TRY', 'period_budget': 14000, 'period_start': '2026-10-24', 'period_end': '2026-11-06', 'last_complete_day': '2026-10-29', 'daily_spend': result['rows']})
+        self.assertEqual((paced['spent'], paced['remaining_budget'], paced['required_future_daily']), (6000, 8000, 1000))
+        self.assertEqual((paced['spent_today'], paced['current_balance'], paced['over_budget']), (240, 7760, 0))
+
     def test_search_terms_turkish(self):
         result = self.read('search-terms', TERMS_TR)
         self.assertEqual(self.counts(result), (2, 1, 0))
@@ -110,18 +119,20 @@ class ReadCsvTests(unittest.TestCase):
         self.assertEqual(result['totals']['gross_revenue']['value'], 8000)
         self.assertIsNone(result['totals']['cost_of_goods']['value'])
         self.assertEqual(result['totals']['cost_of_goods']['by_currency'], {'TRY': 3000})
-        products = [{**row, 'id': row['product_id']} for row in result['rows']]
-        self.assertEqual(m.profitability({'products': products[:1]})['total_contribution_after_ads'], -250)
-        with self.assertRaisesRegex(m.InputError, 'cost_of_goods is missing'):
-            m.profitability({'products': products})
+        calculated = m.profitability({'products': result['rows']})
+        self.assertEqual([row['contribution_after_ads'] for row in calculated['products']], [-250, None])
+        self.assertEqual([row['net_revenue'] for row in calculated['products']], [5000, 2000])
+        self.assertEqual(calculated['missing_amounts'], [{'id': 'sku-c', 'fields': ['cost_of_goods']}])
+        self.assertIsNone(calculated['total_contribution_after_ads'])
 
     def test_products_english_template_feeds_the_existing_calculator(self):
         result = self.read('products', PRODUCTS_EN)
         self.assertEqual(self.counts(result), (2, 1, 0))
         self.assertEqual(result['missing_columns'], [])
         self.assertEqual({field: total['value'] for field, total in result['totals'].items()}, {'gross_revenue': 16000, 'discounts': 1000, 'refunds': 1500, 'cost_of_goods': 7000, 'fulfilment': 1400, 'payment_fees': 350, 'ad_spend': 3500})
-        calculated = m.profitability({'products': [{**row, 'id': row['product_id']} for row in result['rows']]})
-        self.assertEqual([row['contribution_after_ads'] for row in calculated['products']], [1500, -250])
+        calculated = m.profitability({'products': result['rows']})
+        self.assertEqual([(row['id'], row['contribution_after_ads']) for row in calculated['products']], [('sku-a', 1500), ('sku-b', -250)])
+        self.assertEqual(calculated, m.profitability({'products': [{**row, 'id': row['product_id']} for row in result['rows']]}))
 
     # Totals and currencies
 

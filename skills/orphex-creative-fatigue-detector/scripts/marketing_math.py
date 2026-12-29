@@ -143,17 +143,78 @@ def reallocate(data):
             "method": "supplied-weight scenario above floors with caps and deterministic largest-remainder cents; no marginal-return forecast"}
 
 
+WEEKDAY_NAMES = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+def iso_day(value, name):
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise InputError(name + " must be a YYYY-MM-DD date") from None
+
+
+def dated_spend(data, currency):
+    """Split dated spend rows at the last complete day and count the period in days or supplied weights."""
+    if any(data.get(name) not in (None, "") for name in ("spent", "elapsed_days", "period_days", "spent_today")):
+        raise InputError("daily_spend replaces spent, elapsed_days, period_days and spent_today; send one form")
+    start, end = iso_day(data.get("period_start"), "period_start"), iso_day(data.get("period_end"), "period_end")
+    if data.get("last_complete_day") in (None, ""):
+        raise InputError("last_complete_day is unknown: it follows from the account time zone and the time the export was pulled; a partial day is not guessed")
+    cutoff = iso_day(data.get("last_complete_day"), "last_complete_day")
+    if not start <= min(cutoff, end):
+        raise InputError("require period_start <= period_end and at least one complete day in the period")
+    supplied = data.get("day_weights") or {}
+    if not isinstance(supplied, dict):
+        raise InputError("day_weights must map weekday names or dates to weights")
+    weights = {key if key in WEEKDAY_NAMES else iso_day(key, "day_weights key " + repr(key) + " is not a lowercase English weekday, so it"): number(value, "day_weights " + key) for key, value in supplied.items()}
+    # A dated weight beats its weekday; an unnamed day counts as 1.
+    days = {day: weights.get(day, weights.get(WEEKDAY_NAMES[day.weekday()], Decimal(1))) for day in (start + timedelta(days=offset) for offset in range((end - start).days + 1))}
+    if not sum(days.values()):
+        raise InputError("at least one day of the period needs a positive weight")
+    rows = rows_of(data, "daily_spend")
+    single_currency(rows, currency)
+    if len({row.get("budget_id") for row in rows}) > 1:
+        raise InputError("daily_spend names more than one budget_id; send one request per budget")
+    by_day, outside = {}, []
+    for row in rows:
+        day = iso_day(row.get("date"), "daily_spend date")
+        amount = money(row.get("spend"), "spend on " + day.isoformat(), currency)
+        if day in days:
+            by_day[day] = by_day.get(day, 0) + amount
+        else:
+            outside.append(amount)
+    today = cutoff + timedelta(days=1)
+    late = [day.isoformat() for day in sorted(by_day) if day > today]
+    if late:
+        raise InputError("spend is dated after the partial day " + today.isoformat() + ": " + ", ".join(late) + "; check last_complete_day")
+    missing = [day.isoformat() for day, weight in days.items() if day <= cutoff and weight and day not in by_day]
+    if missing:
+        raise InputError("no spend row for " + ", ".join(missing) + "; a missing day is unknown, not zero, so add a row with spend 0 only when the user confirms it")
+    return {"spent": sum(amount for day, amount in by_day.items() if day <= cutoff), "today": by_day.get(today),
+            "elapsed": sum(weight for day, weight in days.items() if day <= cutoff), "total_days": sum(days.values()),
+            "period": {"start": start.isoformat(), "end": end.isoformat(), "last_complete_day": min(cutoff, end).isoformat(),
+                       "outside_rows": len(outside), "outside_spend": sum(outside) / 100}}
+
+
 def pacing(data):
     currency = single_currency([{"currency": data.get("currency")}])
     budget = money(data.get("period_budget"), "period_budget", currency)
-    spent = money(data.get("spent"), "spent", currency)
-    elapsed = number(data.get("elapsed_days"), "elapsed_days")
-    total_days = number(data.get("period_days"), "period_days")
-    if total_days <= 0 or elapsed <= 0 or elapsed > total_days:
-        raise InputError("require 0 < elapsed_days <= period_days")
+    if "daily_spend" in data:
+        dated = dated_spend(data, currency)
+        spent, today, elapsed, total_days = (dated[name] for name in ("spent", "today", "elapsed", "total_days"))
+    else:
+        dated = {"period": None}
+        spent = money(data.get("spent"), "spent", currency)
+        today = money(data.get("spent_today"), "spent_today", currency) if data.get("spent_today") not in (None, "") else None
+        elapsed = number(data.get("elapsed_days"), "elapsed_days")
+        total_days = number(data.get("period_days"), "period_days")
+        if total_days <= 0 or elapsed <= 0 or elapsed > total_days:
+            raise InputError("require 0 < elapsed_days <= period_days")
     remaining = total_days - elapsed
+    # Today's partial spend moves the live balance and the overspend, never the full-day plan.
+    over = max(spent + (today or 0) - budget, 0)
     # An exhausted balance needs 0 per day; an overspent one has no daily target.
-    has_target = remaining and spent <= budget
+    has_target = remaining and not over
     has_lower = data.get("future_daily_min") not in (None, "")
     has_upper = data.get("future_daily_max") not in (None, "")
     if has_lower != has_upper:
@@ -164,13 +225,47 @@ def pacing(data):
         raise InputError("future daily lower bound cannot exceed upper bound")
     round_money = lambda value: float((value / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
     return {"currency": currency, "spent": spent / 100, "period_budget": budget / 100, "remaining_budget": (budget - spent) / 100,
-            "linear_projection": round_money(Decimal(spent) / elapsed * total_days),
+            "elapsed_days": float(elapsed), "period_days": float(total_days), "period": dated["period"],
+            "planned_to_date": round_money(Decimal(budget) * elapsed / total_days),
+            "spent_today": None if today is None else today / 100, "current_balance": None if today is None else (budget - spent - today) / 100,
+            "linear_projection": round_money(Decimal(spent) / elapsed * total_days) if elapsed else None,
             "scenario_min": round_money(Decimal(spent) + lower * 100 * remaining) if has_lower else None,
             "scenario_max": round_money(Decimal(spent) + upper * 100 * remaining) if has_upper else None,
-            "over_budget": max(spent - budget, 0) / 100,
+            "over_budget": over / 100,
             "required_future_daily": round_money(Decimal(budget - spent) / remaining) if has_target else None,
             "scenario_status": "supplied-bounds" if has_lower else "unavailable-no-future-bounds",
             "assumption": "supplied future daily bounds; linear scenario is not a spend guarantee; actual spend can exceed remaining budget"}
+
+
+LEDGER = ["gross_revenue", "discounts", "refunds", "cost_of_goods", "fulfilment", "payment_fees", "ad_spend"]
+
+
+def ledger_line(amounts):
+    """Contribution arithmetic for one product or total; an unknown amount (None) empties what needs it."""
+    def less(start, *names):
+        return None if start is None or any(amounts[name] is None for name in names) else start - sum(amounts[name] for name in names)
+
+    def ratio(top, bottom):
+        return float(top / bottom) if top is not None and bottom else None
+
+    gross, ads = amounts["gross_revenue"], amounts["ad_spend"]
+    net = less(gross, "discounts", "refunds")
+    before = less(net, "cost_of_goods", "fulfilment", "payment_fees")
+    after = less(before, "ad_spend")
+    shown = {"gross_revenue": gross, "net_revenue": net, "ad_spend": ads, "contribution_before_ads": before, "contribution_after_ads": after}
+    return {**{name: None if value is None else float(value) for name, value in shown.items()},
+            "contribution_margin": ratio(after, net), "gross_roas": ratio(gross, ads), "net_roas": ratio(net, ads),
+            "break_even_net_roas": ratio(net, before) if before is not None and before > 0 else None}
+
+
+def check_source(source, sums):
+    """Compare supplied source totals with the products; the difference stays one line, never spread."""
+    checks = {}
+    for name, total in source.items():
+        gap = None if sums[name] is None else total - sums[name]
+        status = "unknown-product-amount-missing" if gap is None else "products-exceed-source" if gap < 0 else "unallocated" if gap else "matches"
+        checks[name] = {"source_total": float(total), "products_total": None if gap is None else float(sums[name]), "unallocated": None if gap is None else float(gap), "status": status}
+    return checks
 
 
 def profitability(data):
@@ -178,20 +273,28 @@ def profitability(data):
     if not isinstance(rows, list) or not rows:
         raise InputError("products must be a non-empty array")
     currency = single_currency(rows)
-    ids = [row.get("id") for row in rows]
+    ids = [row.get("id") or row.get("product_id") for row in rows]
     if len(set(ids)) != len(ids) or any(not item for item in ids):
         raise InputError("product IDs must be unique")
-    results = []
-    for row in rows:
-        values = {key: number(row.get(key), key) for key in ["gross_revenue", "discounts", "refunds", "cost_of_goods", "fulfilment", "payment_fees", "ad_spend"]}
-        net = values["gross_revenue"] - values["discounts"] - values["refunds"]
-        if net < 0:
+    supplied = data.get("source_totals") or {}
+    if not isinstance(supplied, dict) or any(name not in LEDGER for name in supplied):
+        raise InputError("source_totals must map these fields to amounts: " + ", ".join(LEDGER))
+    source = {name: number(value, "source_totals." + name) for name, value in supplied.items()}
+    results, missing, sums = [], [], dict.fromkeys(LEDGER, Decimal(0))
+    for item, row in zip(ids, rows):
+        values = {key: None if row.get(key) in (None, "") else number(row[key], key) for key in LEDGER}
+        line = ledger_line(values)
+        if line["net_revenue"] is not None and line["net_revenue"] < 0:
             raise InputError("discounts and refunds cannot exceed gross revenue in this simple same-period ledger")
-        contribution = net - values["cost_of_goods"] - values["fulfilment"] - values["payment_fees"] - values["ad_spend"]
-        results.append({"id": row["id"], "net_revenue": float(net), "contribution_after_ads": float(contribution),
-                        "contribution_margin": float(contribution / net) if net else None,
-                        "observed_roas": float(net / values["ad_spend"]) if values["ad_spend"] else None})
-    return {"currency": currency, "products": results, "total_contribution_after_ads": float(sum((Decimal(str(row["contribution_after_ads"])) for row in results), Decimal(0))),
+        unknown = [key for key in LEDGER if values[key] is None]
+        if unknown:
+            missing.append({"id": item, "fields": unknown})
+        sums = {key: None if None in (sums[key], values[key]) else sums[key] + values[key] for key in LEDGER}
+        results.append({"id": item, **line, "observed_roas": line["net_roas"]})
+    totals, checks = ledger_line(sums), check_source(source, sums)
+    settled = checks and all(check["status"] in ("matches", "unallocated") for check in checks.values())
+    return {"currency": currency, "products": results, "missing_amounts": missing, "totals": totals, "total_contribution_after_ads": totals["contribution_after_ads"],
+            "source_check": checks, "totals_with_unallocated": ledger_line({**sums, **source}) if settled else None,
             "scope": "supplied same-period costs and revenue; tax, overhead, returns lag and customer lifetime value are not inferred"}
 
 
