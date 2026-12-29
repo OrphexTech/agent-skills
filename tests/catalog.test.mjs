@@ -148,7 +148,7 @@ test('catalog builder emits byte-identical output for identical provenance', asy
   try {
     execFileSync('git', ['init', '--quiet'], { cwd: root });
     execFileSync('git', ['add', '.'], { cwd: root });
-    execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '-m', 'Fixture source'], { cwd: root });
+    execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'maintenance.auto=false', 'commit', '--quiet', '-m', 'Fixture source'], { cwd: root });
     const sourceSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
     const scriptPath = path.join(root, 'scripts/build_catalog.mjs');
     const firstRun = spawnSync(process.execPath, [
@@ -239,7 +239,7 @@ test('catalog builder refuses an uncommitted or wrong source tree', async () => 
   try {
     execFileSync('git', ['init', '--quiet'], { cwd: root });
     execFileSync('git', ['add', '.'], { cwd: root });
-    execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '-m', 'Fixture source'], { cwd: root });
+    execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'maintenance.auto=false', 'commit', '--quiet', '-m', 'Fixture source'], { cwd: root });
     const sourceSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
     const manifestPath = path.join(root, 'skills/manifest.json');
     const original = await readFile(manifestPath, 'utf8');
