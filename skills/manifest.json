@@ -2106,7 +2106,7 @@
       "slug": "orphex-search-term-cleaning",
       "title": "Orphex Search Term Cleaning",
       "description": "Review supplied Google Ads search terms to separate irrelevant spend from relevant demand and prepare scoped, risk-aware negative keyword proposals.",
-      "outcome": "An evidence-linked negative keyword proposal that protects converting and relevant queries, states historical spend exposure, and makes match-type and scope risks reviewable.",
+      "outcome": "A table and review CSV placing every supplied query as candidate, protected or uncertain, with negative match type, scope, conflicting term and reason, without blocking converting queries.",
       "category": "campaign-optimization",
       "tags": [
         "google-ads",
@@ -2118,7 +2118,7 @@
       "requirements": [
         "Search terms export with dates, scope, cost, and available conversion metrics",
         "Brand/protected-query definitions",
-        "Negative keyword inventory and scope when exclusion proposals are needed"
+        "Optional negative keyword list with term, match type, level and list or campaign; without it the result is candidates only"
       ],
       "relatedSkills": [
         "orphex-anomaly-investigation",
@@ -2185,7 +2185,7 @@
       "example": {
         "request": "Check our Google Ads search terms and propose negative keywords without blocking queries that convert.",
         "inputCsv": "query,campaign_id,ad_group_id,matched_keyword,match_type,currency,spend,clicks,conversions\nfree spreadsheet template,c1,ag1,budget software,BROAD,USD,90,60,0\nacme budget software,c1,ag1,budget software,PHRASE,USD,200,100,10\nteam budget software,c1,ag1,budget software,PHRASE,USD,150,75,6\n",
-        "outputMarkdown": "# Fictional example output\n\nOne narrow negative candidate merits review; protect the two converting software queries.\n\n| Query | Proposal | Scope | Evidence and conflict check |\n| --- | --- | --- | --- |\n| free spreadsheet template | Negative exact [free spreadsheet template] | c1/ag1 | Off-offer free-template intent; $90 observed spend, 60 clicks, zero mature demos; no supplied protected exact query conflict |\n| acme budget software | Keep | c1/ag1 | Protected brand; 10 demos at $20 CPA |\n| team budget software | Keep | c1/ag1 | Relevant paid-software demand; 6 demos at $25 CPA |\n\nA broad negative such as software or budget would conflict with valuable demand; do not use it. Negative exact is a proposal for this observed term, not an automatic exclusion of close variants. $90 is historical exposure, not promised future savings. Verify the live negative inventory and requested scope before any authorized application. No negative was applied.\n"
+        "outputMarkdown": "# Fictional example output\n\nCandidates: 1 query, $90 observed spend, September 1–14, USD, c1/ag1. The supplied negative list is empty. The report shows visible queries only.\n\n| query | campaign_id | ad_group_id | class | spend | clicks | conversions | negative_text | negative_match_type | scope | conflicts_with | reason | confidence | reviewer_decision |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| free spreadsheet template | c1 | ag1 | candidate | 90 | 60 | 0 | free spreadsheet template | exact | ad group c1/ag1 | none found | Off-offer free-template intent, no mature demo | medium |  |\n| acme budget software | c1 | ag1 | protected | 200 | 100 | 10 |  |  |  | broad software, broad budget (refused) | Protected brand; 10 demos at $20 CPA | high |  |\n| team budget software | c1 | ag1 | protected | 150 | 75 | 6 |  |  |  | broad software, broad budget (refused) | Paid-software demand; 6 demos at $25 CPA | high |  |\n\nReview CSV:\n\n```csv\nquery,campaign_id,ad_group_id,class,spend,clicks,conversions,negative_text,negative_match_type,scope,conflicts_with,reason,confidence,reviewer_decision\nfree spreadsheet template,c1,ag1,candidate,90,60,0,free spreadsheet template,exact,ad group c1/ag1,none found,\"Off-offer free-template intent, no mature demo\",medium,\nacme budget software,c1,ag1,protected,200,100,10,,,,\"broad software, broad budget (refused)\",Protected brand; 10 demos at $20 CPA,high,\nteam budget software,c1,ag1,protected,150,75,6,,,,\"broad software, broad budget (refused)\",Paid-software demand; 6 demos at $25 CPA,high,\n```\n\nThe $90 is past cost, not a saving. A negative exact term does not cover close variants. Verify the live negative list before any authorized application. No negative was applied.\n"
       }
     },
     {

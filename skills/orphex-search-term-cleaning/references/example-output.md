@@ -1,11 +1,20 @@
 # Fictional example output
 
-One narrow negative candidate merits review; protect the two converting software queries.
+Candidates: 1 query, $90 observed spend, September 1–14, USD, c1/ag1. The supplied negative list is empty. The report shows visible queries only.
 
-| Query | Proposal | Scope | Evidence and conflict check |
-| --- | --- | --- | --- |
-| free spreadsheet template | Negative exact [free spreadsheet template] | c1/ag1 | Off-offer free-template intent; $90 observed spend, 60 clicks, zero mature demos; no supplied protected exact query conflict |
-| acme budget software | Keep | c1/ag1 | Protected brand; 10 demos at $20 CPA |
-| team budget software | Keep | c1/ag1 | Relevant paid-software demand; 6 demos at $25 CPA |
+| query | campaign_id | ad_group_id | class | spend | clicks | conversions | negative_text | negative_match_type | scope | conflicts_with | reason | confidence | reviewer_decision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| free spreadsheet template | c1 | ag1 | candidate | 90 | 60 | 0 | free spreadsheet template | exact | ad group c1/ag1 | none found | Off-offer free-template intent, no mature demo | medium |  |
+| acme budget software | c1 | ag1 | protected | 200 | 100 | 10 |  |  |  | broad software, broad budget (refused) | Protected brand; 10 demos at $20 CPA | high |  |
+| team budget software | c1 | ag1 | protected | 150 | 75 | 6 |  |  |  | broad software, broad budget (refused) | Paid-software demand; 6 demos at $25 CPA | high |  |
 
-A broad negative such as software or budget would conflict with valuable demand; do not use it. Negative exact is a proposal for this observed term, not an automatic exclusion of close variants. $90 is historical exposure, not promised future savings. Verify the live negative inventory and requested scope before any authorized application. No negative was applied.
+Review CSV:
+
+```csv
+query,campaign_id,ad_group_id,class,spend,clicks,conversions,negative_text,negative_match_type,scope,conflicts_with,reason,confidence,reviewer_decision
+free spreadsheet template,c1,ag1,candidate,90,60,0,free spreadsheet template,exact,ad group c1/ag1,none found,"Off-offer free-template intent, no mature demo",medium,
+acme budget software,c1,ag1,protected,200,100,10,,,,"broad software, broad budget (refused)",Protected brand; 10 demos at $20 CPA,high,
+team budget software,c1,ag1,protected,150,75,6,,,,"broad software, broad budget (refused)",Paid-software demand; 6 demos at $25 CPA,high,
+```
+
+The $90 is past cost, not a saving. A negative exact term does not cover close variants. Verify the live negative list before any authorized application. No negative was applied.
