@@ -375,3 +375,21 @@ test('every committed case passes the load checks', async () => {
     for (const item of await loadDirectory(path.join(DEFAULT_ROOT, 'evaluations', folder))) assert.doesNotThrow(() => runner.validateCase(item, slugs), item.id);
   }
 });
+
+test('a runtime that exits without reading the prompt leaves a record that cannot pass', async () => {
+  const work = await mkdtemp(path.join(os.tmpdir(), 'orphex-eval-test-'));
+  try {
+    const cases = path.join(work, 'cases'), output = path.join(work, 'out'), binary = path.join(work, 'runtime');
+    await mkdir(cases);
+    // Longer than a pipe buffer, so the write always fails once the runtime has gone.
+    const testCase = { ...(await readJson('evaluations/cases/search-term-cleaning-complete-01.json')), request: 'x'.repeat(1 << 20) };
+    await writeFile(path.join(cases, 'case.json'), JSON.stringify(testCase));
+    await writeFile(binary, '#!/bin/sh\nexit 0\n');
+    await chmod(binary, 0o755);
+    await promisify(execFile)(process.execPath, [path.join(DEFAULT_ROOT, 'scripts/evaluate.mjs'), '--runtime', 'claude', '--mode', 'baseline', '--case-dir', cases, '--cases', 'all', '--output', output, '--binary', binary]);
+    const [name] = await readdir(output);
+    assert.match(JSON.parse(await readFile(path.join(output, name), 'utf8')).spawnError, /prompt not delivered/);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});

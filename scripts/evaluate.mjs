@@ -58,6 +58,8 @@ function run(binary, invocation, prompt, cwd, timeout, env = {}) {
     child.stdout.on('data', (part) => { stdout += part; });
     child.stderr.on('data', (part) => { stderr += part; });
     child.on('error', (error) => { spawnError = error.message; });
+    // A runtime can exit before it reads the prompt. Keep that as a failed record instead of a crash.
+    child.stdin.on('error', (error) => { spawnError ||= 'prompt not delivered: ' + error.message; });
     const timer = setTimeout(() => { timedOut = true; child.kill('SIGTERM'); }, timeout);
     child.on('close', (exitCode, signal) => { clearTimeout(timer); resolve({ startedAt, completedAt: new Date().toISOString(), exitCode, signal, timedOut, spawnError, stdout, stderr }); });
     child.stdin.end(prompt);
