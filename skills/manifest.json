@@ -1440,7 +1440,7 @@
       "slug": "orphex-measurement-consistency-check",
       "title": "Orphex Measurement Consistency Check",
       "description": "Reconcile event, attribution, date, identity, and revenue definitions across ad platform, analytics, and CRM reports before treating differing totals as tracking failure.",
-      "outcome": "A source-by-source reconciliation of event, denominator, attribution, time, currency, and identity rules with bounded findings.",
+      "outcome": "A reconciliation table per period and event that separates the difference supplied records explain, the part that remains and what cannot be compared, with each source's definitions.",
       "category": "measurement-data-quality",
       "tags": [
         "analytics",
@@ -1493,19 +1493,19 @@
         },
         {
           "name": "count_basis",
-          "description": "Event or identity counting rule",
+          "description": "Event or identity counting rule, and which statuses count",
           "required": true
         },
         {
           "name": "attribution",
-          "description": "Named attribution basis/window",
+          "description": "Named attribution basis/window, and whether dates mark the click, event or order",
           "required": true
         }
       ],
       "example": {
         "request": "Google Ads, GA4 and our CRM show different purchase totals. Explain the gap before assuming tracking is broken.",
         "inputCsv": "source,period,event,count,count_basis,attribution\nGoogle Ads,2026-09-01/2026-09-07,purchase,100,attributed credits,7-day click; click date\nGA4,2026-09-01/2026-09-07,purchase,90,observed event IDs,event date\nCRM,2026-09-01/2026-09-07,paid_order,85,unique accepted orders,order date; no ad attribution\n",
-        "outputMarkdown": "# Fictional example output\n\nThe reports differ by 10 Google Ads credits versus GA4 events and 5 GA4 events versus accepted CRM orders, but those differences are not validated duplicate or missing purchases.\n\n| Source | Observed count | Non-comparable feature |\n| --- | ---: | --- |\n| Google Ads | 100 | Attributed credits by click date with 7-day window |\n| GA4 | 90 | Observed purchase event IDs by event date |\n| CRM | 85 | Accepted unique orders by order date without ad attribution |\n\nFirst reconcile event/order mapping, status exclusions, date basis, consent coverage, and attribution. No deduplicated cross-source total exists from aggregate counts; adding them to 275 would triple-count unlike representations. Tracking health remains unknown until aligned diagnostics or an authorized pseudonymous join is supplied. No reporting configuration changed.\n"
+        "outputMarkdown": "# Fictional example output\n\nThe reports differ by 10 Google Ads credits versus GA4 events and 5 GA4 events versus accepted CRM orders, but those differences are not validated duplicate or missing purchases.\n\n| Source | Observed count | Non-comparable feature |\n| --- | ---: | --- |\n| Google Ads | 100 | Attributed credits by click date with 7-day window |\n| GA4 | 90 | Observed purchase event IDs by event date |\n| CRM | 85 | Accepted unique orders by order date without ad attribution |\n\nReconciliation for 2026-09-01/2026-09-07, `purchase` (`paid_order` in the CRM), counts:\n\n| Pair | Observed difference | Explained | Remaining | Not comparable | Label and reason | Next check |\n| --- | ---: | ---: | ---: | ---: | --- | --- |\n| Google Ads − GA4 | 100 − 90 = 10 | | | 10 | Not directly comparable: click date against event date, credits against events | Google Ads conversions by conversion time for the same week |\n| GA4 − CRM | 90 − 85 = 5 | | 5 | | Comparable with caveat: both date the purchase itself, but the CRM lists only accepted orders | GA4 transaction IDs and the CRM order list with status |\n\nNothing is explained: no supplied record shows a cancelled order or one under another date. Google Ads minus CRM is 15, which is the same 10 and 5 again, so it has no line. The number of lost sales is unknown: none of 15, 10 and 5 is evidence of one.\n\nFirst reconcile event/order mapping, status exclusions, date basis, consent coverage, and attribution. No deduplicated cross-source total exists from aggregate counts; adding them to 275 would triple-count unlike representations. Tracking health remains unknown until aligned diagnostics or an authorized pseudonymous join is supplied. No reporting configuration changed.\n"
       }
     },
     {

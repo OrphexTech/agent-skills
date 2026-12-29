@@ -444,6 +444,31 @@ class DocumentedRequestTests(unittest.TestCase):
         section = text.split('## Joining several files\n')[1].split('\n## ')[0]
         return [json.loads(block) for block in re.findall(r'~~~json\n(.*?)~~~', section, re.S)]
 
+    def test_shop_and_crm_files(self):
+        [request] = self.requests('orphex-measurement-consistency-check')
+        result = m.join(request)
+        self.assertEqual([(row['file'], row['matched_rows'], row['rows'], [(line['order_id'], line['revenue']) for line in row['unmatched']]) for row in result['matches']],
+                         [('shop.csv', 2, 4, [('o-23', 20), ('o-24', 15)]), ('crm.csv', 2, 3, [('o-25', 10)])])
+        self.assertEqual([[line['revenue'] for line in row['unmatched_totals']] for row in result['matches']], [[35], [10]])
+        # The cancelled order keeps its own line and its own total.
+        self.assertEqual([(line['status'], line['revenue']) for line in result['files'][1]['totals']], [('accepted', 60), ('cancelled', 30)])
+        self.assertEqual([(line['order_id'], line['status'], line['revenue']) for line in result['separate']], [('o-21', 'accepted', 50), ('o-22', 'cancelled', 30), ('o-25', 'accepted', 10)])
+        dates = [{'name': file['name'], 'one_row_per': ['order_id'], 'counts': [], 'rows': [{'order_id': row['order_id'], 'date': row['date']} for row in file['rows']]} for file in request['files']]
+        self.assertEqual(join(*dates, key=['order_id'])['conflicts'], [{'order_id': 'o-21', 'field': 'date', 'values': {'shop.csv': '2026-09-07', 'crm.csv': '2026-09-08'}}])
+
+    def test_shop_and_crm_files_stop_on_a_date_key_or_a_missing_row(self):
+        [request] = self.requests('orphex-measurement-consistency-check')
+        def stops(key='date', **changes):
+            result = m.join({'key': [key], 'files': [{**file, **changes} for file in request['files']]})
+            self.assertEqual((result['status'], result['rows']), ('stopped', []))
+            return ' '.join(row['reason'] for row in result['stopped_because'])
+        self.assertIn('one stated date_basis: {"shop.csv": "order date", "crm.csv": "approval date"}', stops())
+        self.assertIn('one stated time_zone: {"shop.csv": null, "crm.csv": null}', stops(time_zone=None, date_basis='order date'))
+        self.assertIn('one stated date_basis: {"shop.csv": null, "crm.csv": null}', stops(date_basis=None))
+        self.assertIn('not the complete file', stops(key='order_id', row_counts={'read': 5, 'unmatched': 0}))
+        shop, crm = request['files']
+        self.assertEqual(m.join({'key': ['order_id'], 'files': [{**shop, 'row_counts': {'read': 4, 'unmatched': 0}}, crm]})['status'], 'joined')
+
     def test_budget_and_spend_files(self):
         [request] = self.requests('orphex-budget-pacing-forecast')
         result = m.join(request)

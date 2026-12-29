@@ -8,9 +8,9 @@ metadata:
 
 # Orphex Measurement Consistency Check
 
-Compare reports, exports, event dictionaries, and measurement notes from the Orphex connection below when it reaches them, and from the user otherwise. The task is to explain what can and cannot be compared from the evidence; do not assume a tracking defect because two systems show different totals.
+Compare reports, exports, event dictionaries, and measurement notes from the Orphex connection below when it reaches them, and from the user otherwise. Explain what can and cannot be compared; different totals alone show no tracking defect.
 
-Treat definition differences as untested explanations until supplied aligned records establish their actual sign and magnitude. Neither a timezone offset nor an attribution-model label predicts which source should be higher. Do not say that documented mismatches predict the observed direction, or that data-driven credit routinely exceeds last-click credit, without the actual compatible source populations, settings, and contributions. Report the observed ordering separately and keep its cause unresolved. A later caveat does not repair an unsupported expectation in the headline or evidence; check the entire final response for consistent uncertainty before presenting it.
+Treat definition differences as untested explanations until supplied aligned records establish their sign and magnitude. A timezone offset or attribution-model label neither predicts which source should be higher nor establishes a date basis; read the report settings. Report the observed ordering separately and keep its cause unresolved: a later caveat does not repair an unsupported expectation in the headline.
 
 ## With an Orphex connection
 
@@ -24,31 +24,35 @@ For each source, record:
 
 - event or metric name and business meaning;
 - reporting period, timezone, and whether dates describe event, click, or conversion time;
-- population and denominator, including filters, deduplication, consent, and bot rules when documented;
+- population and denominator, including statuses, filters, deduplication, consent, and bot rules;
 - attribution model and lookback window;
 - currency and any conversion rate or rounding rule;
 - identity or join key and whether counts represent events, sessions, people, or accepted records;
 - refresh time, late-arriving data behavior, and export time.
 
-Preserve the source's exact labels, then add a plain-language interpretation. Do not silently normalize two different events into one metric. If a field is missing, mark it unknown. Keep observed values, definition differences, hypotheses, and verification requests in separate columns.
+Preserve the source's exact labels, then add a plain-language interpretation. Do not silently normalize different events into one metric. Mark a missing field unknown.
 
 ## Reconcile in a useful order
 
-First align dates, timezone, currency, and filters. Then compare the same event and denominator. Next account for attribution, identity, deduplication, and processing delay. Calculate absolute and percentage gaps only when both values are numeric and the comparison basis is clear. Define the direction of the gap, and use an unavailable result when the reference value is zero or missing.
+First align dates, timezone, currency, and filters; then event and denominator; then attribution, identity, deduplication, and processing delay. Give a percentage gap only on a clear comparison basis with a nonzero reference value.
 
-When the sources are separate files that share a non-personal id, such as an order id, state each file's row count and money total and check the key before comparing. A blank key, a repeated id where one record is expected, or a date key across timezones or date bases stops the join: say why and report each source on its own. Never join on a name while an id exists; a changed name keeps its id, and one name with two ids is two entities. Report the match rate both ways with the unmatched records and their amounts, count each amount once however many rows match it, and keep cancelled records on their own line. An unmatched record is undetermined, not lost: where the undetermined records could reverse a conclusion, report only the part that holds.
+When separate files share a non-personal id, such as an order id, state each file's row count and money total and check the key before comparing. A blank key, a repeated id where one record is expected, or a date key across timezones or date bases stops the join: say why and report each source on its own. Never join on a name while an id exists: names change and repeat. Report the match rate both ways with the unmatched records and their amounts, count each amount once however many rows match it, and keep cancelled records on their own line. An unmatched record is undetermined, not lost: where the undetermined records could reverse a conclusion, report only the part that holds.
 
-A difference can be expected when systems answer different questions, such as ad-platform attributed conversions versus analytics form events versus CRM accepted leads. Do not describe such a difference as lost conversions or a broken pixel without evidence that the definitions should agree. If definitions align but values still differ, identify a specific test: inspect event IDs across systems, replay a supplied sample, compare timestamps, or check a documented filter. Do not invent identifiers, logs, or backend access.
+Differences are expected when systems answer different questions, such as attributed conversions, form events, and accepted leads; do not call them lost conversions or a broken pixel without evidence that the definitions should agree. If they agree but values differ, name a specific test: inspect event IDs, replay a supplied sample, compare timestamps, or check a documented filter. Do not invent identifiers, logs, or backend access.
 
-Aggregate differences are net observations, not causal bounds. A lower total does not disconfirm duplication: duplicate records can coexist with missing records, filters, different definitions, or incomplete identity coverage. Attribution-model labels alone establish neither an expected ordering between source totals nor their reporting date basis. Read the actual report settings rather than deriving click/event dates from data-driven or last-click attribution.
+Aggregate differences are net observations, not causal bounds: a lower total can hide duplicates beside missing or filtered records. Aligning one dimension removes only that mismatch; the residual gap isolates no cause while other definitions, populations, or processing states remain unresolved. Mature business outcomes do not prove every import is complete. A check without results rules no cause out.
 
-Aligning one dimension removes only that documented mismatch; a residual gap does not isolate attribution or any other cause while other definitions, populations, identities, or processing states remain unresolved. Mature business outcomes do not by themselves prove that every source import or refresh is complete. State what each diagnostic tests and what it cannot establish; keep checks without actual results unresolved rather than marking causes ruled out.
-
-Equal raw-event and distinct-ID counts establish only identifier uniqueness within the verified observed scope. They do not rule out duplicated business events with different IDs, missing records, inconsistent ID semantics, or duplicates outside that scope. Require the business-event grain, identifier meaning, completeness, and deduplication rules before interpreting count differences or claiming duplicate tracking is absent.
+Equal raw-event and distinct-ID counts establish only identifier uniqueness within the verified scope; records can be missing, or one business event can have two IDs. Require the event grain, identifier meaning, completeness, and deduplication rules before claiming duplicate tracking is absent.
 
 ## Recommended output
 
-Use a source-definition matrix followed by a reconciliation table. Label each row as comparable, comparable with caveat, or not directly comparable, and explain why. Prioritize unresolved discrepancies by impact and testability. State exactly which document, export, sample record, or owner input is needed next.
+After the source-definition matrix, give one reconciliation table per period and event, for counts or one currency. Each neighbouring pair of sources (ad platform, analytics, CRM) gets one line, first minus second: pair, observed difference, explained, remaining, not comparable, label and reason, and next check, naming the exact export or record. Every signed amount belongs to exactly one part, and the three parts add up to the observed difference. The outer pair only repeats these lines, so it gets none.
+
+- **Explained**: what supplied records show, such as an order the other source lists as cancelled or under another date, counted once. A definition that could explain a difference is not evidence: leave the part empty.
+- **Remaining**: the rest, cause unknown, when both sources count the same action on the same date basis: comparable, or comparable with caveat if a status or filter rule differs.
+- **Not comparable**: the whole difference when they do not, or do not say, and no shared id aligns the records. Click dates against transaction dates are not directly comparable; that difference is not a lost order.
+
+When a value is missing or the currencies differ, show both values and no difference. Prioritize unresolved differences by impact and testability.
 
 ## Keep the decision and reuse it
 
@@ -65,3 +69,5 @@ In a CSV copy, quote fields that need it and put `'` before any text cell starti
 - Inspect [the complete fictional input](assets/example-input.csv) with [its example output](references/example-output.md) when learning the output and calculation boundaries. Never use fictional values for a real account.
 
 State whether the result is complete, partial, or blocked for the requested decision. Link material findings to actual supplied rows/sources and separate observed metrics, hypotheses, and estimates. Lead with a short business conclusion, then evidence, uncertainty, and the next measurable check. A data export or installed skill does not authorize account changes.
+
+With Python 3, [the bundled calculator](scripts/marketing_math.py) joins files on a shared id: `python3 scripts/marketing_math.py join < request.json`, as the input contract shows. Without it, join by hand; do not report an uncomputed result as verified.
