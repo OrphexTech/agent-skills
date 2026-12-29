@@ -18,15 +18,23 @@ If a read is not returned, this connection cannot reach that Orphex data for the
 
 ## Reconcile the interval
 
-Record period start/end, timezone, completed-day cutoff, data refresh, currency, spend source, flight/off days, authorized period budget, and unique budget ownership. Exclude partial current days unless modeled explicitly. Reconcile delayed reports before treating the gap as underdelivery. Count shared owners once; never add a parent budget and its children's governed caps. Keep currencies separate without a supplied exchange rate and date.
+Record period start/end, timezone, completed-day cutoff, data refresh, currency, spend source, flight/off days, authorized period budget, and unique budget ownership. Exclude partial current days unless modeled explicitly. Take the last complete day from the user or from the export's pull time, whose day in the account's timezone is the partial one. When neither settles it, say so and leave the daily target empty instead of guessing. A date without a spend row is unknown, not zero. Reconcile delayed reports before treating the gap as underdelivery. Count shared owners once; never add a parent budget and its children's governed caps. Keep currencies separate without a supplied exchange rate and date.
 
-Calculate remaining budget = period budget − spend. For completed calendar days, linear reference spend = period budget × elapsed days / total days, and required future daily spend = remaining budget / remaining days. If the campaign has an uneven schedule, promotions, or specified daily weights, use that supplied planned curve instead and name it. At the final day, report actual variance; do not divide by zero remaining days. A negative remainder means the supplied budget is exceeded, not negative required delivery.
+Calculate remaining budget = period budget − spend through the last complete day. For completed calendar days, linear reference spend = period budget × elapsed days / total days, and required future daily spend = remaining budget / remaining days, today included. Only when the user supplies working days, daily weights or a planned curve, use sums of those weights instead of day counts and name them. At the final day, report actual variance; do not divide by zero remaining days. A negative remainder means the supplied budget is exceeded, not negative required delivery.
+
+Keep three balances in separate rows:
+
+| Row | Balance | Daily target |
+| --- | --- | --- |
+| End of the last complete day | Remaining budget | Required future daily spend |
+| Today so far | Remaining budget − today's partial spend | None: today's target already covers it, so never subtract it from the plan again |
+| Over budget | All spend above the period budget, today included | While above 0, empty in every row |
 
 ## Forecast bounded scenarios
 
 Show a constant observed run-rate scenario only when its assumption is useful. Prefer supplied future spend bounds or a documented forecast model with dated input. Never describe scenario bounds as statistical confidence intervals. Do not extrapolate conversions from historical average CPA as guaranteed marginal output. Note cap/billing semantics, eligibility, conversion lag for outcome claims, and the absence of flight changes. Google average daily budgets can deliver unevenly; verify the account's actual budget type before translating pacing into caps.
 
-Report period/refresh, spend and planned reference, remaining amount, scenario arithmetic, assumptions, and a next completed-day check. Propose a change only with unambiguous entity, unit, scope, dates, and authorization; do not silently reduce budgets or move funds.
+Report period/refresh, spend and planned reference, the three rows, scenario arithmetic, assumptions, and a next completed-day check. Propose a change only with unambiguous entity, unit, scope, dates, and authorization; do not silently reduce budgets or move funds.
 
 ## Keep the decision and reuse it
 

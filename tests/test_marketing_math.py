@@ -71,6 +71,68 @@ class MarketingMathTests(unittest.TestCase):
         with self.assertRaises(m.InputError):
             m.pacing({**data, 'future_daily_min': 10})
 
+    def test_pacing_keeps_full_days_today_and_overspend_apart(self):
+        data = {'currency': 'TRY', 'period_budget': 14000, 'spent': 6000, 'elapsed_days': 6, 'period_days': 14, 'spent_today': 240}
+        result = m.pacing(data)
+        self.assertEqual((result['remaining_budget'], result['required_future_daily'], result['planned_to_date']), (8000, 1000, 6000))
+        self.assertEqual((result['spent_today'], result['current_balance'], result['over_budget']), (240, 7760, 0))
+        without = m.pacing({**data, 'spent_today': None})
+        self.assertEqual((without['remaining_budget'], without['required_future_daily']), (8000, 1000))
+        self.assertIsNone(without['current_balance'])
+        # Today's spend can exceed the budget while the last complete day was still inside it.
+        crossed = m.pacing({**data, 'period_budget': 6100})
+        self.assertEqual((crossed['remaining_budget'], crossed['current_balance'], crossed['over_budget']), (100, -140, 140))
+        self.assertIsNone(crossed['required_future_daily'])
+
+    def dated(self, **changes):
+        spend = [500, 700, 0, 800, 90]
+        rows = [{'date': '2026-11-%02d' % (4 + index), 'currency': 'GBP', 'spend': amount} for index, amount in enumerate(spend)]
+        data = {'currency': 'GBP', 'period_budget': 6000, 'period_start': '2026-11-04', 'period_end': '2026-11-13', 'last_complete_day': '2026-11-07', 'daily_spend': rows, **changes}
+        return m.pacing({name: value for name, value in data.items() if value is not None})
+
+    def test_dated_pacing_counts_complete_days_and_equals_the_summary_form(self):
+        result = self.dated()
+        self.assertEqual(result['period'], {'start': '2026-11-04', 'end': '2026-11-13', 'last_complete_day': '2026-11-07', 'outside_rows': 0, 'outside_spend': 0})
+        summary = m.pacing({'currency': 'GBP', 'period_budget': 6000, 'spent': 2000, 'elapsed_days': 4, 'period_days': 10, 'spent_today': 90})
+        self.assertEqual({**result, 'period': None}, summary)
+        self.assertEqual((result['remaining_budget'], result['current_balance'], result['required_future_daily']), (4000, 3910, 666.67))
+        two_campaigns = self.dated(daily_spend=[{'date': day, 'campaign_id': campaign, 'currency': 'GBP', 'spend': 125.25} for day in ('2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07') for campaign in 'ab'])
+        self.assertEqual((two_campaigns['spent'], two_campaigns['spent_today'], two_campaigns['current_balance']), (1002, None, None))
+
+    def test_dated_pacing_does_not_guess_the_cutoff_or_a_missing_day(self):
+        rows = [{'date': '2026-11-04', 'currency': 'GBP', 'spend': 500}, {'date': '2026-11-06', 'currency': 'GBP', 'spend': 90}]
+        for changes, message in [({'last_complete_day': None}, 'last_complete_day is unknown'), ({'last_complete_day': '2026-11-06'}, 'after the partial day 2026-11-07: 2026-11-08'),
+                                 ({'daily_spend': rows, 'last_complete_day': '2026-11-06'}, 'no spend row for 2026-11-05; a missing day is unknown, not zero'),
+                                 ({'last_complete_day': '2026-11-09'}, 'no spend row for 2026-11-09'),
+                                 ({'last_complete_day': '2026-11-03'}, 'at least one complete day'), ({'period_end': '2026-11-01'}, 'period_start <= period_end'),
+                                 ({'daily_spend': [{**rows[0], 'spend': None}]}, 'spend on 2026-11-04 is missing'), ({'daily_spend': [{**rows[0], 'currency': 'EUR'}]}, 'one explicit currency'),
+                                 ({'daily_spend': [{**rows[0], 'budget_id': 'x'}, {**rows[1], 'budget_id': 'y'}]}, 'more than one budget_id'),
+                                 ({'spent': 2000}, 'send one form'), ({'period_start': '04.11.2026'}, 'period_start must be a YYYY-MM-DD date')]:
+            with self.assertRaisesRegex(m.InputError, message):
+                self.dated(**changes)
+
+    def test_dated_pacing_after_the_period_and_outside_rows(self):
+        ended = self.dated(period_end='2026-11-06', last_complete_day='2026-11-07', period_budget=1000)
+        self.assertEqual((ended['spent'], ended['over_budget'], ended['remaining_budget']), (1200, 200, -200))
+        self.assertEqual((ended['period']['last_complete_day'], ended['period']['outside_rows'], ended['period']['outside_spend']), ('2026-11-06', 2, 890))
+        self.assertIsNone(ended['required_future_daily'])
+
+    def test_supplied_day_weights_replace_equal_days_only_when_given(self):
+        # 2026-11-07 and 2026-11-08 are a weekend: 8 working days in the period, 3 of them complete.
+        working = self.dated(day_weights={'saturday': 0, 'sunday': 0})
+        self.assertEqual((working['elapsed_days'], working['period_days'], working['planned_to_date']), (3, 8, 2250))
+        self.assertEqual((working['required_future_daily'], working['linear_projection']), (800, 5333.33))
+        # A dated weight beats its weekday: 2026-11-13 is a Friday worth three days.
+        peak = self.dated(day_weights={'saturday': 0, 'sunday': 0, 'friday': 1, '2026-11-13': 3})
+        self.assertEqual((peak['period_days'], peak['required_future_daily']), (10, 571.43))
+        off = [row for row in [{'date': '2026-11-%02d' % day, 'currency': 'GBP', 'spend': 300} for day in range(4, 10)] if row['date'] not in ('2026-11-07', '2026-11-08')]
+        self.assertEqual(self.dated(daily_spend=off, last_complete_day='2026-11-08', day_weights={'saturday': 0, 'sunday': 0})['spent'], 900)
+        before_first = self.dated(daily_spend=[{'date': '2026-11-04', 'currency': 'GBP', 'spend': 0}], last_complete_day='2026-11-04', day_weights={'2026-11-04': 0})
+        self.assertEqual((before_first['linear_projection'], before_first['required_future_daily']), (None, 666.67))
+        for weights, message in [({'saturdays': 0}, 'saturdays'), ({'monday': -1}, 'day_weights monday'), (dict.fromkeys(m.WEEKDAY_NAMES, 0), 'positive weight'), ([1], 'must map')]:
+            with self.assertRaisesRegex(m.InputError, message):
+                self.dated(day_weights=weights)
+
     def test_profitability_includes_supplied_costs_not_only_roas(self):
         result = m.profitability({'products': [{'id': 'p1', 'currency': 'USD', 'gross_revenue': 1000, 'discounts': 100, 'refunds': 50, 'cost_of_goods': 500, 'fulfilment': 100, 'payment_fees': 20, 'ad_spend': 200}]})
         self.assertEqual(result['products'][0]['net_revenue'], 850)
