@@ -16,6 +16,19 @@ The CSV template is a preparation aid, not a demand to discard a usable existing
 | `clicks` | Yes | Observed query clicks |
 | `conversions` | Yes | Mature named outcome count |
 
+## Optional negative keyword list
+
+A second file or table with the negatives already in the account. Without it the result is candidates only.
+
+| Column | Meaning |
+| --- | --- |
+| `term` | Negative keyword text without match-type symbols |
+| `match_type` | Configured negative match type: broad, phrase or exact |
+| `level` | `account`, `list`, `campaign` or `ad group` |
+| `list_or_campaign` | Name of the shared list, campaign or ad group it sits on; empty at account level |
+
+For each shared list, also supply the names of the campaigns it is attached to. Otherwise its reach is unknown.
+
 ## Non-CSV context
 
 Supply the question, source/grain, exact dates and date basis, timezone, currency where relevant, outcome/count definition, refresh and maturity where relevant, and the task-specific configuration described in SKILL.md. Ask only for gaps that affect the requested result. Report available bounded findings while clearly withholding unsupported decisions. An export never proves that the skill fetched live data or received write permission.
