@@ -1,7 +1,9 @@
+import csv
 import importlib.util
 import json
 import re
 import unittest
+from fractions import Fraction
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location('marketing_math', Path(__file__).resolve().parents[1] / 'resources/marketing_math.py')
@@ -460,13 +462,37 @@ class DocumentedRequestTests(unittest.TestCase):
         self.assertEqual((ledger['products'][0]['contribution_after_ads'], ledger['source_check']['ad_spend']['unallocated']), (110, 25))
 
     def test_ads_and_crm_files(self):
-        joining, ordering = self.requests('orphex-lead-quality-crm-feedback-review')
+        slug = 'orphex-lead-quality-crm-feedback-review'
+        joining, ordering = self.requests(slug)
+        folder = Path(__file__).resolve().parents[1] / 'skills' / slug
+        printed = re.findall(r'~~~csv\n(.*?)~~~', (folder / 'references/input-contract.md').read_text(encoding='utf-8'), re.S)
+        example = list(csv.DictReader((folder / 'assets/example-input.csv').read_text(encoding='utf-8').splitlines()))
+        for file, block in zip(joining['files'], printed, strict=True):
+            self.assertEqual([{key: str(value) for key, value in row.items()} for row in file['rows']], list(csv.DictReader(block.splitlines())))
+        stages = {'matched': 'matched_leads', 'qualified': 'qualified_leads', 'won': 'won_customers'}
         result = m.join(joining)
-        self.assertEqual([(row['campaign_id'], row['spend']) for row in result['rows']], [('c5', 400), ('c6', 300)])
-        self.assertEqual([(row['campaign_id'], row['stage'], row['leads']) for row in result['separate']], [('c5', 'matched', 45), ('c5', 'qualified', 9), ('c6', 'matched', 36), ('c6', 'qualified', 18)])
+        self.assertEqual([(row['campaign_id'], row['spend'], row['platform_leads']) for row in result['rows']],
+                         [(row['campaign_id'], int(row['spend']), int(row['platform_leads'])) for row in example])
+        self.assertEqual([(row['campaign_id'], row['stage'], row['leads']) for row in result['separate']],
+                         [(row['campaign_id'], stage, int(row[column])) for row in example for stage, column in stages.items()])
         checked = m.order_check(ordering)
-        self.assertEqual([(row['lowest'], row['highest']) for row in checked['rows']], [(9 / 50, 14 / 50), (18 / 40, 22 / 40)])
-        self.assertEqual(checked['order'], ['c6', 'c5'])
+        self.assertEqual([(row['lowest'], row['highest']) for row in checked['rows']], [(1000 / 28, 1000 / 8), (1000 / 14, 1000 / 9)])
+        self.assertEqual((checked['status'], checked['order']), ('open', None))
+
+    def test_the_example_states_each_turning_point(self):
+        folder = Path(__file__).resolve().parents[1] / 'skills/orphex-lead-quality-crm-feedback-review'
+        c1, c2 = ({key: int(value) for key, value in row.items() if value.isdigit()}
+                  for row in csv.DictReader((folder / 'assets/example-input.csv').read_text(encoding='utf-8').splitlines()))
+        rate = lambda column, row, more=0: Fraction(row[column] + more, row['platform_leads'])
+        price = lambda column, row, more=0: Fraction(row[column] + more, row['spend'])  # outcomes per unit spent: higher is cheaper
+        measures = {'Qualified / all origin leads': (rate, 'qualified_leads'), 'Cost / qualified': (price, 'qualified_leads'),
+                    'Won / all origin leads': (rate, 'won_customers'), 'Cost / won': (price, 'won_customers')}
+        output = (folder / 'references/example-output.md').read_text(encoding='utf-8')
+        for label, (score, column) in measures.items():
+            needed = next(k for k in range(1, 1000) if score(column, c1, k) > score(column, c2))
+            [line] = [line for line in output.splitlines() if line.startswith(f'| {label} |') and line.count('|') == 6]
+            self.assertRegex(line.split('|')[5].strip(), rf'^{needed}\b', label)
+        self.assertIn('No budget transfer is proposed', output)
 
 
 if __name__ == '__main__':
