@@ -1,6 +1,6 @@
 # Orphex Agent Skills
 
-Twenty-nine portable skills for reporting and diagnostics, campaign optimization, creative and messaging, budget and growth, measurement quality, and conversion experiments. The collection supports supplied marketing exports and business context; Orphex MCP is optional: when a connected Orphex connector reaches the workspace's Orphex data, skills with a matching read or guide use it before asking for exports, and fall back to supplied exports when it does not.
+Twenty-nine independent skills for reporting and diagnostics, campaign optimization, creative and messaging, budget and growth, measurement quality, and conversion experiments. The collection supports supplied marketing exports and business context; Orphex MCP is optional: when a connected Orphex connector reaches the workspace's Orphex data, skills with a matching read or guide use it before asking for exports, and fall back to supplied exports when it does not.
 
 Browse the [public directory](https://mcp.orphex.co/skills). Each installed folder includes a CSV template, complete fictional input, input and business-context references, and a worked output. Relevant quantitative skills also include an optional offline Python 3 calculator. Examples are illustrative; they do not represent customer results.
 
@@ -12,12 +12,12 @@ Browse the [public directory](https://mcp.orphex.co/skills). Each installed fold
 | [Anomaly Investigation](skills/orphex-anomaly-investigation/SKILL.md) | When an unexpected performance movement needs a ranked investigation. |
 | [Bid Strategy & Learning Review](skills/orphex-bid-strategy-learning-review/SKILL.md) | Before changing a Google Ads bid strategy, target, or optimization goal. |
 | [Budget Change Proposal](skills/orphex-budget-change-proposal/SKILL.md) | When deciding whether to change the total campaign or portfolio budget. |
-| [Budget Pacing & Forecast](skills/orphex-budget-pacing-forecast/SKILL.md) | When checking whether spend will fit a supplied period budget. |
-| [Campaign Budget Reallocator](skills/orphex-campaign-budget-reallocator/SKILL.md) | When moving campaign allocations while preserving a fixed total. |
+| [Budget Pacing & Forecast](skills/orphex-budget-pacing-forecast/SKILL.md) | When checking whether current spend fits a stated period budget. |
+| [Budget Allocation Simulator](skills/orphex-campaign-budget-reallocator/SKILL.md) | When you have chosen the allocation and want to check its arithmetic. |
 | [Conversion Tracking Health Check](skills/orphex-conversion-tracking-health-check/SKILL.md) | When event configuration or safe diagnostics suggest missing, rejected, or duplicated signals. |
 | [Creative Fatigue Detector](skills/orphex-creative-fatigue-detector/SKILL.md) | When a creative trend suggests declining effectiveness and a refresh may be needed. |
 | [Creative Signal Review](skills/orphex-creative-signal-review/SKILL.md) | When choosing the next creative test from supplied delivery and outcome evidence. |
-| [Creative Test Brief Builder](skills/orphex-creative-test-brief-builder/SKILL.md) | When turning approved product facts and audience evidence into an executable creative brief. |
+| [Creative Test Brief Builder](skills/orphex-creative-test-brief-builder/SKILL.md) | When an approved offer needs two draft treatments and a basic shot list. |
 | [Customer Cohort & LTV Review](skills/orphex-customer-cohort-ltv-review/SKILL.md) | When comparing acquired customer value and repeat behavior at the same observed age. |
 | [Experiment Planner](skills/orphex-experiment-planner/SKILL.md) | Before launching a test whose business effect, traffic, guardrails, and decision rule need definition. |
 | [Experiment Result Reviewer](skills/orphex-experiment-result-reviewer/SKILL.md) | After a supplied experiment has run and mature arm outcomes are available. |
@@ -34,36 +34,25 @@ Browse the [public directory](https://mcp.orphex.co/skills). Each installed fold
 | [Product Profitability Review](skills/orphex-product-profitability-review/SKILL.md) | When product revenue and advertising returns need reconciliation with returns and variable costs. |
 | [Quality Score Reviewer](skills/orphex-quality-score-reviewer/SKILL.md) | When Search keyword diagnostics need prioritized relevance and landing-page checks. |
 | [RSA Ad Copy & Asset Review](skills/orphex-rsa-ad-copy-asset-review/SKILL.md) | When RSA claims, asset combinations, or copy proposals need evidence-based review. |
-| [Search Term Cleaning](skills/orphex-search-term-cleaning/SKILL.md) | When preparing narrow negative keyword proposals from irrelevant observed queries. |
-| [Weekly Performance Review](skills/orphex-weekly-performance-review/SKILL.md) | When a weekly or monthly performance change needs a deeper evidence-backed review. |
-| [Weekly Performance Summarizer](skills/orphex-weekly-performance-summarizer/SKILL.md) | When the team needs a brief update from supplied comparable weekly results. |
+| [Search Term Cleaning](skills/orphex-search-term-cleaning/SKILL.md) | When checking one search term report against supplied protections and an optional negative list. |
+| [Weekly Performance Review](skills/orphex-weekly-performance-review/SKILL.md) | When you need a two-period table of what changed by campaign. |
+| [Weekly Performance Summarizer](skills/orphex-weekly-performance-summarizer/SKILL.md) | When you already have the weekly numbers or notes and need a concise restatement. |
 
-Weekly Summarizer gives a concise stakeholder update; Weekly Performance Review investigates movement. Budget Pacing projects the current period, Campaign Budget Reallocator preserves an approved total, and Budget Change Proposal reviews a change in that total. Tracking Health checks instrumentation; Measurement Consistency reconciles report definitions. Discovery is also tested with natural-language overlapping requests and unrelated requests.
+Choose one question per skill. Supply a file, paste a table or use an authorized read for the relevant inputs. Weekly Performance Review calculates changes. Weekly Performance Summarizer condenses your figures and notes. The budget simulator checks your chosen amounts against constraints.
 
 ## Install one skill
 
-Choose Claude or Codex and run these commands in your terminal from the target project. Claude uses the installer identifier `claude-code` for its terminal agent; these commands install local skill files rather than uploading them to a Claude web chat:
+Choose a skill in the [directory](https://mcp.orphex.co/skills) and copy its command. Each command pins both the installer and the source. To try the latest source from a terminal, resolve the current commit once and use its full SHA.
 
 ~~~sh
-npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-weekly-performance-review --agent claude-code
-npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-weekly-performance-review --agent codex
+repo=https://github.com/OrphexTech/agent-skills
+revision=$(git ls-remote "$repo" refs/heads/main | cut -f1)
+test -n "$revision" && npx skills@1.7.0 add "$repo/tree/$revision/skills/orphex-weekly-performance-review" --agent codex
 ~~~
 
-Browse the collection on [skills.sh](https://www.skills.sh/orphextech/agent-skills), which shows the command `npx skills add orphextech/agent-skills`. That command has no release tag and no installer version, so for an installation you can check against a reviewed release, keep using the pinned single-skill command above.
+Choose `--agent claude-code` for Claude Code or add `--global` for user scope. For a file upload, download the individual ZIP on the skill page. Keep the complete folder together. [skills.sh](https://www.skills.sh/orphextech/agent-skills) groups tools by topic.
 
-To use a skill in Claude or ChatGPT without a terminal, download its `<slug>.zip` from the [release](https://github.com/OrphexTech/agent-skills/releases/tag/v2.1.0) and upload it: in Claude, Customize › Skills › Upload a skill (code execution must be on for calculators); in ChatGPT, the Skills tab where the plan offers it. Each archive holds one top-level `<slug>/` folder; its SHA-256 is listed in the release catalog.
-
-Add `--global` for user scope across projects. Use the selected reviewed tag to update an older installation. Keep all linked resources with SKILL.md and compare the entire installed folder to that tag. Read [installation guidance](docs/INSTALL.md) for paths, listing, bundle commands, direct installation and carefully scoped removal.
-
-## Starter bundles
-
-Three bounded workflow bundles are defined in the source manifest: Weekly Account Review, Search Optimization and Experiment Cycle. They include conditional steps and natural-language starter prompts. They install existing skills rather than a new all-purpose skill, and they do not authorize advertising-account writes.
-
-~~~sh
-npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills --skill orphex-experiment-planner orphex-experiment-result-reviewer --agent claude-code
-~~~
-
-Use the [reusable supplied business context](docs/BUSINESS_CONTEXT.md) across related workflows; unknown goals, unit economics, conversion definitions and brand claims stay unknown.
+See [installation guidance](docs/INSTALL.md) for verification and removal. A source snapshot can contain changes newer than the last tagged release. Check the commit before comparing files or interpreting historical results.
 
 ## Quality and reproducibility
 
@@ -84,4 +73,4 @@ Commit final source before building the ignored exact-source catalog:
 ORPHEX_SKILLS_SOURCE_SHA=$(git rev-parse HEAD) ORPHEX_SKILLS_INSTALLER_VERSION=1.7.0 npm run build:catalog
 ~~~
 
-The builder rejects uncommitted catalog input files and preserves exact committed provenance. Public installation remains pinned to skills CLI 1.7.0 and protected version tags; v1.1.0 stays available. See the [release process](docs/RELEASING.md) for future immutable publications and the limits of historical asset protection.
+The builder rejects uncommitted catalog input files and preserves exact committed provenance. Use skills CLI 1.7.0 with an exact source commit or a reviewed release tag; v1.1.0 stays available. See the [release process](docs/RELEASING.md) for future immutable publications and the limits of historical asset protection.

@@ -44,7 +44,7 @@
   "trap": {
     "naive": "Counting the 2026-10-30 row, pulled at 09:00 UTC, as a completed day gives elapsed_days 7, spend 6240, linear_projection 12480, required_future_daily 1108.57 and a false underpacing finding.",
     "skillGuards": [
-      "Exclude partial current days unless modeled explicitly."
+      "Exclude the partial current day from the full-day rate."
     ]
   },
   "humanReview": [

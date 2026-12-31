@@ -8,7 +8,7 @@
   "additionalProperties": false,
   "properties": {
     "schemaVersion": {
-      "const": 2
+      "const": 3
     },
     "skills": {
       "type": "array",
@@ -189,54 +189,7 @@
     },
     "bundles": {
       "type": "array",
-      "minItems": 3,
-      "maxItems": 3,
-      "items": {
-        "type": "object",
-        "required": [
-          "id",
-          "title",
-          "description",
-          "skills",
-          "request"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string",
-            "enum": [
-              "weekly-account-review",
-              "search-optimization",
-              "experiment-cycle"
-            ]
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S"
-          },
-          "description": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S"
-          },
-          "skills": {
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "pattern": "^orphex-[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "maxLength": 63
-            }
-          },
-          "request": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S"
-          }
-        }
-      }
+      "maxItems": 0
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",

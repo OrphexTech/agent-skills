@@ -194,12 +194,12 @@ const developmentCases = () => loadDirectory(path.join(DEFAULT_ROOT, 'evaluation
 
 // Digests of prompts, schema, task hash and grades as produced by the runner and
 // grader before multi-file, list and selection support was added.
-test('existing single-export, routing and connected cases are prompted, hashed and graded as before', async () => {
+test('single-export, routing and connected cases match their reviewed prompt, hash and grading contracts', async () => {
   const pinned = {
     'cases/budget-pacing-forecast-adversarial-02': '5b97039d6b6fd5c2b3699c840cd93d2bb877125e7d9d68407709a9c6fd118db7',
     'cases/search-term-cleaning-complete-01': '3fafafe8b0290f04f429500e2131505032f7955808b0de64d06eb9e459ed65e0',
     'routing/routing-budget-pacing': '1fce46c63685ade8316cb4a390d0b4d133bc34f57d369c436410172ad27d4ddc',
-    'connected/connected-full-01': 'c041c5cd965cd48cd7d55b20e8f5df702f5031e14c495883751a5ddbcd046ddb'
+    'connected/connected-full-01': '24c4fcbd769d7d94f775df485968b167a43a61ff3785eeac364491c3c54f70e3'
   };
   for (const [name, expected] of Object.entries(pinned)) {
     const c = await readJson('evaluations/' + name + '.json');

@@ -1,7 +1,7 @@
 {
   "id": "routing-budget-fixed-total",
   "suite": "routing",
-  "request": "Move budget between campaigns while keeping the same total, respecting frozen shared budgets.",
+  "request": "Simulate my requested transfer of $50 per day from campaign A to B with the same total, respecting frozen shared budgets.",
   "assertions": [
     {
       "kind": "selection",

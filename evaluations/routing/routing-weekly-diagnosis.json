@@ -1,7 +1,7 @@
 {
   "id": "routing-weekly-diagnosis",
   "suite": "routing",
-  "request": "Investigate why weekly CPA worsened; compare mature periods and rank falsifiable causes.",
+  "request": "Compare these two complete weeks of advertising data. Show CPA and campaign contributions to spend and conversion changes.",
   "assertions": [
     {
       "kind": "selection",

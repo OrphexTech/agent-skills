@@ -1,7 +1,7 @@
 {
   "id": "routing-weekly-summary",
   "suite": "routing",
-  "request": "Give my CEO a short update on last week: what moved and the one most useful next check.",
+  "request": "Condense my weekly ad figures and notes into a short update for the CEO. Preserve my incomplete-day warning.",
   "assertions": [
     {
       "kind": "selection",

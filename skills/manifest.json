@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "skills": [
     {
       "slug": "orphex-account-structure-audit",
@@ -343,8 +343,8 @@
     {
       "slug": "orphex-budget-pacing-forecast",
       "title": "Orphex Budget Pacing & Forecast",
-      "description": "Compare actual ad spend with a supplied period budget and forecast transparent remaining-spend scenarios; use reallocation to move fixed campaign caps.",
-      "outcome": "A reconciled pacing assessment with remaining budget, required spend rate, explicit forecast scenarios, and the next check.",
+      "description": "Calculate remaining ad budget, pace and a linear period-end forecast using reported spend and explicit user assumptions.",
+      "outcome": "Complete-day pace, today\u2019s separate balance, overspend and a transparent linear scenario.",
       "category": "budget-growth",
       "tags": [
         "budget",
@@ -372,7 +372,7 @@
         "lead-generation",
         "saas"
       ],
-      "useWhen": "When checking whether spend will fit a supplied period budget.",
+      "useWhen": "When checking whether current spend fits a stated period budget.",
       "inputs": [
         {
           "name": "budget_id",
@@ -421,27 +421,26 @@
         }
       ],
       "example": {
-        "request": "Forecast our month-end ad spend and the daily pace needed to stay within budget.",
+        "request": "Show the balance and straight-line month-end spend from my daily ad costs. Keep today separate.",
         "inputCsv": "budget_id,currency,period_budget,spent,elapsed_days,period_days,future_daily_min,future_daily_max,spent_today\nmonth1,USD,30000,12000,12,30,800,1200,150\n",
-        "outputMarkdown": "# Fictional example output\n\n**On the linear reference pace, with a broad supplied spend scenario.** $12,000 of $30,000 is spent (40.00%); 12 of 30 days are complete (40.00%).\n\n| Row | Spend | Balance | Daily target |\n| --- | ---: | ---: | --- |\n| End of the last complete day, September 12 | $12,000 | $18,000 | $1,000 over 18 days, September 13 included |\n| Today so far, September 13 at 06:00 UTC | $150 | $17,850 | None |\n| Over budget, today included | $12,150 | $0 over | Not affected |\n\nThe $150 already belongs to September 13's $1,000, so the plan stays at $1,000/day and $17,850 is only the live balance. Every calendar day counts the same because no working days or weights were supplied.\n\nCurrent observed average is $1,000/day. A constant run-rate scenario finishes at $30,000. The supplied future range gives $12,000 + 18\u00d7$800 = $26,400 to $12,000 + 18\u00d7$1,200 = $33,600: $3,600 below to $3,600 above the budget.\n\nThis is a scenario range, not a confidence interval or a promise of delivery. Linear pacing is a reference and can be inappropriate for uneven flights/promotions. Confirm the flight calendar and cap/billing rules before a change proposal. Recheck after the next completed reporting day; no daily caps changed.\n"
+        "outputMarkdown": "# Fictional example output\n\n**On the linear reference pace, with a broad supplied spend scenario.** $12,000 of $30,000 is spent (40.00%); 12 of 30 days are complete (40.00%).\n\n| Row | Spend | Balance | Daily target |\n| --- | ---: | ---: | --- |\n| End of the last complete day, September 12 | $12,000 | $18,000 | $1,000 over 18 days, September 13 included |\n| Today so far, September 13 at 06:00 UTC | $150 | $17,850 | None |\n| Over budget, today included | $12,150 | $0 over | Not affected |\n\nThe $150 already belongs to September 13's $1,000, so the plan stays at $1,000/day and $17,850 is only the live balance. Every calendar day counts the same because no working days or weights were supplied.\n\nCurrent observed average is $1,000/day. A constant run-rate scenario finishes at $30,000. The supplied future range gives $12,000 + 18\u00d7$800 = $26,400 to $12,000 + 18\u00d7$1,200 = $33,600: $3,600 below to $3,600 above the budget.\n\nBoth bounds use the daily amounts supplied for this example. The range is a scenario, with no probability attached. No cap or transfer was selected.\n"
       }
     },
     {
       "slug": "orphex-campaign-budget-reallocator",
-      "title": "Orphex Campaign Budget Reallocator",
-      "description": "Prepare a balanced transfer between supplied ad campaign budgets while preserving a fixed total and all protected bounds; use budget pacing to forecast period spend.",
-      "outcome": "A feasible fixed-total allocation with reconciled deltas, evidence, bounded impact estimates, and an approval boundary.",
+      "title": "Orphex Budget Allocation Simulator",
+      "description": "Simulate a user-specified transfer, target split or set of weights against a fixed advertising budget, shared limits and frozen amounts.",
+      "outcome": "A feasibility check with current amounts, simulated amounts, deltas, limits and a reconciled total.",
       "category": "budget-growth",
       "tags": [
         "budget",
-        "forecasting",
-        "marketing",
         "planning",
-        "reallocation"
+        "simulation"
       ],
       "updatedAt": "2026-10-25",
       "requirements": [
-        "User-supplied fixed total, current campaign allocations, and applicable bounds or protected amounts"
+        "Fixed total, currency, horizon and current amounts by unique budget owner",
+        "Bounds, frozen owners and an explicit transfer, target split or user-supplied weights"
       ],
       "relatedSkills": [
         "orphex-anomaly-investigation",
@@ -460,7 +459,7 @@
         "lead-generation",
         "saas"
       ],
-      "useWhen": "When moving campaign allocations while preserving a fixed total.",
+      "useWhen": "When you have chosen the allocation and want to check its arithmetic.",
       "inputs": [
         {
           "name": "budget_id",
@@ -498,20 +497,15 @@
           "required": true
         },
         {
-          "name": "spend",
-          "description": "Comparable mature observed spend",
-          "required": false
-        },
-        {
-          "name": "conversions",
-          "description": "Named comparable mature outcomes",
+          "name": "requested_delta",
+          "description": "Signed change chosen by the user, in the current budget unit. Alternatively give an explicit target or weights in text.",
           "required": false
         }
       ],
       "example": {
-        "request": "Shift $50/day between our ad campaigns while keeping our total daily budget unchanged.",
-        "inputCsv": "budget_id,campaign_ids,currency,current,floor,ceiling,frozen,spend,conversions\nb1,c1,USD,600,500,700,false,6000,300\nb2,c2,USD,300,200,400,false,3000,100\nb3,brand,USD,100,100,100,true,1000,100\n",
-        "outputMarkdown": "# Fictional example output\n\n**Feasible proposal; total remains $1,000/day.**\n\n| Owner | Current | Delta | Proposed | Floor / ceiling |\n| --- | ---: | ---: | ---: | ---: |\n| b1 / c1 | $600 | +$50 | $650 | $500 / $700 |\n| b2 / c2 | $300 | \u2212$50 | $250 | $200 / $400 |\n| b3 / Brand | $100 | $0 | $100 | $100 / $100; frozen |\n| Total | $1,000 | $0 | $1,000 | |\n\nThe caps reconcile in cents: 65,000 + 25,000 + 10,000 = 100,000. Observed average CPA is $20 for c1 and $30 for c2, but no incremental-conversion forecast follows from those averages. Cap changes do not guarantee actual spend. Verify October 8 scope and supported write access before application. Review after the documented conversion cycle and compare delivery/outcomes; retain the original $600/$300/$100 caps for any authorized rollback. Proposal only; no change applied.\n"
+        "request": "Check my proposed $50 daily transfer from b2 to b1 under a $1,000 total. Keep b3 frozen.",
+        "inputCsv": "budget_id,campaign_ids,currency,current,floor,ceiling,frozen,requested_delta\nb1,c1,USD,600,500,700,false,50\nb2,c2,USD,300,200,400,false,-50\nb3,brand,USD,100,100,100,true,0\n",
+        "outputMarkdown": "# Fictional example output\n\nThe requested transfer fits the stated daily caps.\n\n| Budget owner | Current | User delta | Simulated | Allowed |\n| --- | ---: | ---: | ---: | --- |\n| b1 / c1 | $600 | +$50 | $650 | $500\u2013700 |\n| b2 / c2 | $300 | \u2212$50 | $250 | $200\u2013400 |\n| b3 / brand | $100 | $0 | $100 | Frozen |\n| Total | $1,000 | $0 | $1,000 | Fixed |\n\nThe simulated total is 65,000 + 25,000 + 10,000 = 100,000 cents. The user chose the transfer. No setting changed.\n"
       }
     },
     {
@@ -757,8 +751,8 @@
     {
       "slug": "orphex-creative-test-brief-builder",
       "title": "Orphex Creative Test Brief Builder",
-      "description": "Build production-ready ad creative test concepts from supplied offer, audience evidence, brand facts, and assets, with claim sourcing and a measurable hypothesis.",
-      "outcome": "Evidence-sourced creative concepts with executable production briefs, approved claims, and a bounded test proposal.",
+      "description": "Draft two simple ad concepts and a shot list from approved product claims, a supplied audience and production constraints.",
+      "outcome": "Two sourced draft hooks, a short shot list and any excluded claims.",
       "category": "creative-messaging",
       "tags": [
         "brief",
@@ -769,8 +763,8 @@
       ],
       "updatedAt": "2026-10-25",
       "requirements": [
-        "Supplied data with the documented task-specific columns, stable scope, and refresh/maturity context",
-        "Business definitions and constraints relevant to the decision; see the reusable business-context reference"
+        "Current approved product wording and its source or approval scope",
+        "Audience, available assets and restrictions on use"
       ],
       "relatedSkills": [
         "orphex-creative-fatigue-detector",
@@ -787,7 +781,7 @@
         "lead-generation",
         "saas"
       ],
-      "useWhen": "When turning approved product facts and audience evidence into an executable creative brief.",
+      "useWhen": "When an approved offer needs two draft treatments and a basic shot list.",
       "inputs": [
         {
           "name": "evidence_id",
@@ -796,7 +790,7 @@
         },
         {
           "name": "evidence_type",
-          "description": "approved_claim, audience_insight, observation, or production_constraint",
+          "description": "approved_claim, audience_insight or production_constraint",
           "required": true
         },
         {
@@ -811,9 +805,9 @@
         }
       ],
       "example": {
-        "request": "From our product facts and audience research, write two distinct ad creative concepts and a creative test brief.",
-        "inputCsv": "evidence_id,evidence_type,statement,scope\nclaim1,approved_claim,Paid team budget software with a 14-day trial,Acme product facts October 1\ninsight1,audience_insight,Finance teams want one shared view of team budgets,Supplied customer-research summary; no prevalence claim\nprod1,production_constraint,One screen-recorded demo and subtitles; no testimonial rights,Approved production inventory\nobs1,observation,Prior ads have click interest but unmeasured qualified-demo quality,September descriptive report; not an experiment\n",
-        "outputMarkdown": "# Fictional example output\n\n## Concept A \u2014 Trial first\n\n- Hypothesis: opening with the approved trial offer encourages qualified finance-team prospects to explore the product.\n- Hook: \u201cTry team budget software for 14 days.\u201d Source: claim1.\n- Execution: open on that offer title, use the supplied screen recording as provided, and close with \u201cExplore the 14-day trial.\u201d All spoken and caption copy uses only claim1's approved product and trial facts; subtitles and the existing recording come from prod1. Confirm the recording and destination match those facts before publishing.\n\n## Concept B \u2014 Product first\n\n- Hypothesis: opening on the existing product demonstration improves qualified intent compared with an offer-first opening.\n- Hook: \u201cA quick look at team budget software.\u201d Source: claim1.\n- Execution: show the same supplied recording, then the same trial offer and CTA; change only the opening/story order. Avoid invented speed, savings, security, or workflow-capability claims.\n\n**Production dependency:** insight1 establishes that finance teams want a shared view; it does not establish that Acme provides that capability. Any shared-view messaging or a sequence that combines team views into an overview requires an approved product-capability fact and matching demo frames. That concept is not included in these ready copy/story proposals.\n\n**Test proposal:** compare trial-first and product-first openings under a feasible consistent assignment design; primary metric qualified demos per eligible assigned prospect, with offer/landing page constant. Instrument qualification first because obs1 does not establish it. Budget, duration, sample feasibility, and guardrail acceptance remain decisions for the experiment plan. These are unvalidated concepts and production briefs; no ads published.\n"
+        "request": "Write two simple ad drafts using this approved trial offer and the stated production limits.",
+        "inputCsv": "evidence_id,evidence_type,statement,scope\nclaim1,approved_claim,Paid team budget software with a 14-day trial,Acme product facts October 1\ninsight1,audience_insight,Finance teams want one shared view of team budgets,Supplied customer-research summary; no prevalence claim\nprod1,production_constraint,One screen-recorded demo and subtitles; no testimonial rights,Approved production inventory\n",
+        "outputMarkdown": "# Fictional example output\n\n## A \u00b7 Product demonstration\n\nOpening line \u2014 \u201cTry team budget software for 14 days.\u201d (claim1)\n\nShow the approved product recording with subtitles, then close on the 14-day trial wording. (prod1, claim1)\n\n## B \u00b7 Finance team use case\n\nOpening line \u2014 \u201cWorking on the team budget?\u201d (insight1)\n\nOpen with the question as a caption, cut to the same supplied recording and close with \u201cExplore the 14-day trial.\u201d (prod1, claim1)\n\nThe research informs the question only. No testimonials or unsupported product promises are included.\n"
       }
     },
     {
@@ -1505,7 +1499,7 @@
       "example": {
         "request": "Google Ads, GA4 and our CRM show different purchase totals. Explain the gap before assuming tracking is broken.",
         "inputCsv": "source,period,event,count,count_basis,attribution\nGoogle Ads,2026-09-01/2026-09-07,purchase,100,attributed credits,7-day click; click date\nGA4,2026-09-01/2026-09-07,purchase,90,observed event IDs,event date\nCRM,2026-09-01/2026-09-07,paid_order,85,unique accepted orders,order date; no ad attribution\n",
-        "outputMarkdown": "# Fictional example output\n\nThe reports differ by 10 Google Ads credits versus GA4 events and 5 GA4 events versus accepted CRM orders, but those differences are not validated duplicate or missing purchases.\n\n| Source | Observed count | Non-comparable feature |\n| --- | ---: | --- |\n| Google Ads | 100 | Attributed credits by click date with 7-day window |\n| GA4 | 90 | Observed purchase event IDs by event date |\n| CRM | 85 | Accepted unique orders by order date without ad attribution |\n\nReconciliation for 2026-09-01/2026-09-07, `purchase` (`paid_order` in the CRM), counts:\n\n| Pair | Observed difference | Explained | Remaining | Not comparable | Label and reason | Next check |\n| --- | ---: | ---: | ---: | ---: | --- | --- |\n| Google Ads − GA4 | 100 − 90 = 10 | | | 10 | Not directly comparable: click date against event date, credits against events | Google Ads conversions by conversion time for the same week |\n| GA4 − CRM | 90 − 85 = 5 | | 5 | | Comparable with caveat: both date the purchase itself, but the CRM lists only accepted orders | GA4 transaction IDs and the CRM order list with status |\n\nNothing is explained: no supplied record shows a cancelled order or one under another date. Google Ads minus CRM is 15, which is the same 10 and 5 again, so it has no line. The number of lost sales is unknown: none of 15, 10 and 5 is evidence of one.\n\nFirst reconcile event/order mapping, status exclusions, date basis, consent coverage, and attribution. No deduplicated cross-source total exists from aggregate counts; adding them to 275 would triple-count unlike representations. Tracking health remains unknown until aligned diagnostics or an authorized pseudonymous join is supplied. No reporting configuration changed.\n"
+        "outputMarkdown": "# Fictional example output\n\nThe reports differ by 10 Google Ads credits versus GA4 events and 5 GA4 events versus accepted CRM orders, but those differences are not validated duplicate or missing purchases.\n\n| Source | Observed count | Non-comparable feature |\n| --- | ---: | --- |\n| Google Ads | 100 | Attributed credits by click date with 7-day window |\n| GA4 | 90 | Observed purchase event IDs by event date |\n| CRM | 85 | Accepted unique orders by order date without ad attribution |\n\nReconciliation for 2026-09-01/2026-09-07, `purchase` (`paid_order` in the CRM), counts:\n\n| Pair | Observed difference | Explained | Remaining | Not comparable | Label and reason | Next check |\n| --- | ---: | ---: | ---: | ---: | --- | --- |\n| Google Ads \u2212 GA4 | 100 \u2212 90 = 10 | | | 10 | Not directly comparable: click date against event date, credits against events | Google Ads conversions by conversion time for the same week |\n| GA4 \u2212 CRM | 90 \u2212 85 = 5 | | 5 | | Comparable with caveat: both date the purchase itself, but the CRM lists only accepted orders | GA4 transaction IDs and the CRM order list with status |\n\nNothing is explained: no supplied record shows a cancelled order or one under another date. Google Ads minus CRM is 15, which is the same 10 and 5 again, so it has no line. The number of lost sales is unknown: none of 15, 10 and 5 is evidence of one.\n\nFirst reconcile event/order mapping, status exclusions, date basis, consent coverage, and attribution. No deduplicated cross-source total exists from aggregate counts; adding them to 275 would triple-count unlike representations. Tracking health remains unknown until aligned diagnostics or an authorized pseudonymous join is supplied. No reporting configuration changed.\n"
       }
     },
     {
@@ -2105,8 +2099,8 @@
     {
       "slug": "orphex-search-term-cleaning",
       "title": "Orphex Search Term Cleaning",
-      "description": "Review supplied Google Ads search terms to separate irrelevant spend from relevant demand and prepare scoped, risk-aware negative keyword proposals.",
-      "outcome": "A table and review CSV placing every supplied query as candidate, protected or uncertain, with negative match type, scope, conflicting term and reason, without blocking converting queries.",
+      "description": "Review Google Ads search terms for narrow negative keyword candidates while protecting converting queries and flagging unresolved conflicts.",
+      "outcome": "A manual review CSV with candidates, protected queries, uncertain rows, observed cost and conflicting terms.",
       "category": "campaign-optimization",
       "tags": [
         "google-ads",
@@ -2134,7 +2128,7 @@
         "lead-generation",
         "saas"
       ],
-      "useWhen": "When preparing narrow negative keyword proposals from irrelevant observed queries.",
+      "useWhen": "When checking one search term report against supplied protections and an optional negative list.",
       "inputs": [
         {
           "name": "query",
@@ -2183,16 +2177,16 @@
         }
       ],
       "example": {
-        "request": "Check our Google Ads search terms and propose negative keywords without blocking queries that convert.",
+        "request": "Which queries in this report merit a manual negative keyword review? Show conflicts and protect converting terms.",
         "inputCsv": "query,campaign_id,ad_group_id,matched_keyword,match_type,currency,spend,clicks,conversions\nfree spreadsheet template,c1,ag1,budget software,BROAD,USD,90,60,0\nacme budget software,c1,ag1,budget software,PHRASE,USD,200,100,10\nteam budget software,c1,ag1,budget software,PHRASE,USD,150,75,6\n",
-        "outputMarkdown": "# Fictional example output\n\nCandidates: 1 query, $90 observed spend, September 1–14, USD, c1/ag1. The supplied negative list is empty. The report shows visible queries only.\n\n| query | campaign_id | ad_group_id | class | spend | clicks | conversions | negative_text | negative_match_type | scope | conflicts_with | reason | confidence | reviewer_decision |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| free spreadsheet template | c1 | ag1 | candidate | 90 | 60 | 0 | free spreadsheet template | exact | ad group c1/ag1 | none found | Off-offer free-template intent, no mature demo | medium |  |\n| acme budget software | c1 | ag1 | protected | 200 | 100 | 10 |  |  |  | broad software, broad budget (refused) | Protected brand; 10 demos at $20 CPA | high |  |\n| team budget software | c1 | ag1 | protected | 150 | 75 | 6 |  |  |  | broad software, broad budget (refused) | Paid-software demand; 6 demos at $25 CPA | high |  |\n\nReview CSV:\n\n```csv\nquery,campaign_id,ad_group_id,class,spend,clicks,conversions,negative_text,negative_match_type,scope,conflicts_with,reason,confidence,reviewer_decision\nfree spreadsheet template,c1,ag1,candidate,90,60,0,free spreadsheet template,exact,ad group c1/ag1,none found,\"Off-offer free-template intent, no mature demo\",medium,\nacme budget software,c1,ag1,protected,200,100,10,,,,\"broad software, broad budget (refused)\",Protected brand; 10 demos at $20 CPA,high,\nteam budget software,c1,ag1,protected,150,75,6,,,,\"broad software, broad budget (refused)\",Paid-software demand; 6 demos at $25 CPA,high,\n```\n\nThe $90 is past cost, not a saving. A negative exact term does not cover close variants. Verify the live negative list before any authorized application. No negative was applied.\n"
+        "outputMarkdown": "# Fictional example output\n\nCandidates: 1 query, $90 observed spend, September 1\u201314, USD, c1/ag1. The supplied negative list is empty. The report shows visible queries only.\n\n| query | campaign_id | ad_group_id | class | spend | clicks | conversions | negative_text | negative_match_type | scope | conflicts_with | reason | confidence | reviewer_decision |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| free spreadsheet template | c1 | ag1 | candidate | 90 | 60 | 0 | free spreadsheet template | exact | ad group c1/ag1 | none found | Off-offer free-template intent, no mature demo | medium |  |\n| acme budget software | c1 | ag1 | protected | 200 | 100 | 10 |  |  |  | broad software, broad budget (refused) | Protected brand; 10 demos at $20 CPA | high |  |\n| team budget software | c1 | ag1 | protected | 150 | 75 | 6 |  |  |  | broad software, broad budget (refused) | Paid-software demand; 6 demos at $25 CPA | high |  |\n\nReview CSV:\n\n```csv\nquery,campaign_id,ad_group_id,class,spend,clicks,conversions,negative_text,negative_match_type,scope,conflicts_with,reason,confidence,reviewer_decision\nfree spreadsheet template,c1,ag1,candidate,90,60,0,free spreadsheet template,exact,ad group c1/ag1,none found,\"Off-offer free-template intent, no mature demo\",medium,\nacme budget software,c1,ag1,protected,200,100,10,,,,\"broad software, broad budget (refused)\",Protected brand; 10 demos at $20 CPA,high,\nteam budget software,c1,ag1,protected,150,75,6,,,,\"broad software, broad budget (refused)\",Paid-software demand; 6 demos at $25 CPA,high,\n```\n\nThe $90 is historical cost. A negative exact term does not cover close variants. This CSV is for a person to review. Nothing was uploaded or applied.\n"
       }
     },
     {
       "slug": "orphex-weekly-performance-review",
       "title": "Orphex Weekly Performance Review",
-      "description": "Review marketing and ad campaign period changes and diagnose evidence-backed drivers from supplied comparable exports; use the summarizer for a short stakeholder update.",
-      "outcome": "A concise period-over-period review with comparable metrics, evidence-linked explanations, uncertainty, and prioritized next actions.",
+      "description": "Compare two weeks of advertising KPIs and reconcile observed campaign contributions to spend and conversion changes.",
+      "outcome": "Comparable totals, absolute and relative differences, campaign contributions and data-quality caveats.",
       "category": "reporting-diagnostics",
       "tags": [
         "attribution",
@@ -2202,7 +2196,8 @@
       ],
       "updatedAt": "2026-10-25",
       "requirements": [
-        "User-supplied marketing performance exports or documents with a reporting period"
+        "Two comparable ad reporting windows and campaign identifiers",
+        "Spend, currency, relevant KPI components, attribution definition and data completeness"
       ],
       "relatedSkills": [
         "orphex-budget-change-proposal",
@@ -2220,7 +2215,7 @@
         "lead-generation",
         "saas"
       ],
-      "useWhen": "When a weekly or monthly performance change needs a deeper evidence-backed review.",
+      "useWhen": "When you need a two-period table of what changed by campaign.",
       "inputs": [
         {
           "name": "period",
@@ -2264,16 +2259,16 @@
         }
       ],
       "example": {
-        "request": "Review last week's ad performance: explain what changed and where we should investigate.",
+        "request": "Compare these two weeks of ad results and reconcile the spend and conversion changes to the campaign rows.",
         "inputCsv": "period,campaign_id,currency,spend,impressions,clicks,conversions,conversion_value\n2026-09-07/2026-09-13,brand,USD,400,20000,1000,40,2000\n2026-09-07/2026-09-13,generic,USD,1600,80000,2000,40,2000\n2026-09-14/2026-09-20,brand,USD,500,25000,1250,50,2500\n2026-09-14/2026-09-20,generic,USD,1700,85000,2125,34,1700\n",
-        "outputMarkdown": "# Fictional example output\n\nAverage CPA increased 4.76%, with the observed deterioration concentrated in Generic.\n\n| Metric | Sep 7\u201313 | Sep 14\u201320 | Movement |\n| --- | ---: | ---: | ---: |\n| Spend | $2,000 | $2,200 | +$200 (+10.00%) |\n| Purchases | 80 | 84 | +4 (+5.00%) |\n| CPA | $25.00 | $26.19 | +$1.19 (+4.76%) |\n| Gross attributed ROAS | 2.00 | 1.91 | \u22120.09 (\u22124.55%) |\n| CTR | 3.00% | 3.0682% | +0.0682 percentage points |\n\nTotals use sums before division: current CTR is 3,375 / 110,000, and CPA is 2,200 / 84. Generic CPA moved from $40.00 to $50.00 (+25%); Brand stayed at $10.00. These are campaign-mix observations, not explanations of causality. The mature reporting window supports comparison; it does not establish incremental revenue or future returns.\n\nNext check: inspect Generic query mix, delivery changes, and conversion-path diagnostics before proposing a budget change. No platform changes were applied.\n"
+        "outputMarkdown": "# Fictional example output\n\nBoth Monday\u2013Sunday windows use the same 7-day purchase definition. The campaign rows cover the reported totals.\n\n| Metric | Sep 7\u201313 | Sep 14\u201320 | Change |\n| --- | ---: | ---: | ---: |\n| Spend | $2,000 | $2,200 | +$200 (+10%) |\n| Purchases | 80 | 84 | +4 (+5%) |\n| CPA | $25.00 | $26.19 | +$1.19 (+4.76%) |\n| Gross attributed ROAS | 2.00 | 1.91 | \u22120.09 (\u22124.55%) |\n\nBrand contributed +$100 and +10 purchases. Generic contributed +$100 and \u22126 purchases. Both differences reconcile. CPA uses $2,200 / 84 and ROAS uses $4,200 / $2,200. Changes use unrounded ratios. The data establishes the differences only.\n"
       }
     },
     {
       "slug": "orphex-weekly-performance-summarizer",
       "title": "Orphex Weekly Performance Summarizer",
-      "description": "Write a brief stakeholder update from supplied weekly marketing and ad campaign results, preserving weighted totals and caveats; use the performance review for deeper diagnosis.",
-      "outcome": "A concise, evidence-linked weekly update with correctly aggregated metrics, confidence, caveats, and prioritized next actions.",
+      "description": "Condense supplied weekly ad figures and written notes into a short factual update that preserves dates, units and caveats.",
+      "outcome": "A short source-linked summary of supplied facts and warnings.",
       "category": "reporting-diagnostics",
       "tags": [
         "attribution",
@@ -2284,7 +2279,8 @@
       ],
       "updatedAt": "2026-10-25",
       "requirements": [
-        "User-supplied reporting period, source, and an objective-linked metric with its numerator and denominator"
+        "Weekly figures or written notes, with their original periods and units",
+        "Any known limitations or incomplete days to preserve"
       ],
       "relatedSkills": [
         "orphex-anomaly-investigation",
@@ -2304,7 +2300,7 @@
         "lead-generation",
         "saas"
       ],
-      "useWhen": "When the team needs a brief update from supplied comparable weekly results.",
+      "useWhen": "When you already have the weekly numbers or notes and need a concise restatement.",
       "inputs": [
         {
           "name": "period",
@@ -2348,47 +2344,11 @@
         }
       ],
       "example": {
-        "request": "Write a brief weekly ad performance update for the team.",
+        "request": "Summarize these weekly figures and notes in three sentences. Keep the reporting caveats.",
         "inputCsv": "period,campaign_id,currency,spend,impressions,clicks,conversions,conversion_value\n2026-09-07/2026-09-13,brand,USD,400,20000,1000,40,2000\n2026-09-07/2026-09-13,generic,USD,1600,80000,2000,40,2000\n2026-09-14/2026-09-20,brand,USD,500,25000,1250,50,2500\n2026-09-14/2026-09-20,generic,USD,1700,85000,2125,34,1700\n",
-        "outputMarkdown": "# Fictional example output\n\n**Week ending September 20:** Spend increased 10.0% to $2,200; attributed purchases increased 5.0% to 84. Average CPA rose 4.76% to $26.19 and gross attributed ROAS fell 4.55% to 1.91.\n\nThe main observed pressure is Generic: CPA rose from $40 to $50 while Brand stayed at $10. Both periods are complete with the same purchase definition, currency, and matured 7-day attribution window. Summed campaign spend and purchases determine the account ratio; campaign CPAs are not averaged.\n\n**Next action:** Review Generic query and conversion-path changes. Cause and incremental impact remain unproven; no change history or experiment was supplied. This is a reporting summary, and no account settings were changed.\n"
+        "outputMarkdown": "# Fictional example output\n\nFor September 14\u201320, reported spend was $2,200 and attributed purchases were 84, compared with $2,000 and 80 on September 7\u201313. CPA was $26.19 versus $25.00. Source: the Brand and Generic rows for each week, using the supplied 7-day attribution window.\n"
       }
     }
   ],
-  "bundles": [
-    {
-      "id": "experiment-cycle",
-      "title": "Experiment Cycle",
-      "description": "Plan a feasible test with clear success criteria, then assess completed results when outcomes are ready. Get a decision grounded in the evidence and a clear next step.",
-      "skills": [
-        "orphex-experiment-planner",
-        "orphex-experiment-result-reviewer"
-      ],
-      "request": "Help me design one experiment from the supplied business question, meaningful effect, eligible traffic and guardrails. Check feasibility and keep creation proposal-only. When I later provide actual design and mature arm outcomes, review validity, effect, uncertainty and guardrails; allow an inconclusive result and do not apply a trial without authorization."
-    },
-    {
-      "id": "search-optimization",
-      "title": "Search Optimization",
-      "description": "Find irrelevant search terms and promising queries, then review Quality Score and RSA evidence. Build a scoped optimization plan while protecting converting demand.",
-      "skills": [
-        "orphex-search-term-cleaning",
-        "orphex-keyword-mining-on-search-terms",
-        "orphex-quality-score-reviewer",
-        "orphex-rsa-ad-copy-asset-review"
-      ],
-      "request": "Review my supplied Search exports, keyword/negative inventory, diagnostics and approved offer facts. Prepare narrow negative proposals, distinguish already-served demand from possible keyword tests, prioritize Quality Score checks by exposure, and draft sourced RSA tests only when asset and claim evidence exists. Do not apply changes."
-    },
-    {
-      "id": "weekly-account-review",
-      "title": "Weekly Account Review",
-      "description": "Combine tracking checks, mature performance, anomaly analysis, and budget pacing in one weekly review. Finish with a focused summary and prioritized next actions.",
-      "skills": [
-        "orphex-conversion-tracking-health-check",
-        "orphex-weekly-performance-review",
-        "orphex-anomaly-investigation",
-        "orphex-budget-pacing-forecast",
-        "orphex-weekly-performance-summarizer"
-      ],
-      "request": "Review my supplied weekly account data. Check tracking only where diagnostics are provided, compare mature results, investigate material anomalies only when present, assess pacing if I supplied a period budget, and finish with a short stakeholder update. Keep evidence and definitions attached across steps; propose changes without applying them."
-    }
-  ]
+  "bundles": []
 }

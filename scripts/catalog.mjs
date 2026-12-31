@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { buildSkillZip } from './skill_zip.mjs';
 
 export const REPOSITORY_URL = 'https://github.com/OrphexTech/agent-skills';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const REQUIRED_RESOURCES = ['assets/input-template.csv', 'assets/example-input.csv', 'references/input-contract.md', 'references/business-context.md', 'references/example-output.md'];
 export const OPTIONAL_RESOURCES = ['scripts/marketing_math.py'];
@@ -191,9 +191,6 @@ function validateManifest(manifest, packageJson, changelog, schema, errors) {
     if (new Set(inputNames).size !== inputNames.length) errors.push(entry.slug + ' input column names must be unique');
   }
   if (!changelog.includes('## ' + packageJson.version + ' - ' + releaseDate)) errors.push('CHANGELOG.md release version/date must match package.json and manifest lifecycle');
-  const bundleIds = (manifest.bundles || []).map((bundle) => bundle.id);
-  sortedUnique(bundleIds, 'bundle IDs', errors);
-  for (const bundle of manifest.bundles || []) for (const slug of bundle.skills || []) if (!known.has(slug)) errors.push(bundle.id + ' references an unknown skill: ' + slug);
   return manifest.skills;
 }
 
@@ -203,16 +200,17 @@ function resourceKind(name) {
   if (name === 'scripts/marketing_math.py') return 'calculator';
   return 'reference';
 }
-export function makeCatalog(manifestSkills, loadedSkills, packageVersion, sourceSha, installerVersion, bundles = []) {
+export function makeCatalog(manifestSkills, loadedSkills, packageVersion, sourceSha, installerVersion, sourceSnapshot = false) {
+  const base = sourceSnapshot ? '/skill-downloads/' + sourceSha : REPOSITORY_URL + '/releases/download/v' + packageVersion;
   const skills = [...manifestSkills].sort((a, b) => a.slug.localeCompare(b.slug, 'en')).map((entry) => {
     const loaded = loadedSkills.get(entry.slug);
     const archive = buildSkillZip(entry.slug, loaded.files);
-    const download = { url: REPOSITORY_URL + '/releases/download/v' + packageVersion + '/' + entry.slug + '.zip', sha256: hash(archive), size: archive.length };
+    const download = { url: base + '/' + entry.slug + '.zip', sha256: hash(archive), size: archive.length };
     return { ...entry, agents: ['codex', 'claude-code'], version: loaded.frontmatter.version, license: loaded.frontmatter.license,
       sourcePath: 'skills/' + entry.slug + '/SKILL.md', contentHash: loaded.files.get('SKILL.md').contentHash, instructions: loaded.frontmatter.body,
       resources: [...loaded.files.keys()].filter((name) => name !== 'SKILL.md').sort().map((name) => ({ path: name, kind: resourceKind(name), contentHash: loaded.files.get(name).contentHash })), download };
   });
-  return { schemaVersion: SCHEMA_VERSION, releaseVersion: 'v' + packageVersion, repository: REPOSITORY_URL, sourceSha, installerVersion, skills, bundles };
+  return { schemaVersion: SCHEMA_VERSION, releaseVersion: sourceSnapshot ? 'source-' + sourceSha : 'v' + packageVersion, repository: REPOSITORY_URL, sourceSha, installerVersion, skills, bundles: [] };
 }
 
 export async function inspectSource(root = DEFAULT_ROOT, provenance = DEFAULT_PROVENANCE) {
@@ -261,7 +259,7 @@ export async function inspectSource(root = DEFAULT_ROOT, provenance = DEFAULT_PR
   }
   let catalog = null;
   if (loadedSkills.size === manifestSkills.length && manifestSkills.length) {
-    catalog = makeCatalog(manifestSkills, loadedSkills, packageJson.version, provenance.sourceSha, provenance.installerVersion, manifest.bundles);
+    catalog = makeCatalog(manifestSkills, loadedSkills, packageJson.version, provenance.sourceSha, provenance.installerVersion, provenance.sourceSnapshot);
     errors.push(...validateCatalogSchema(catalog, schema));
   }
   return { errors, catalog };

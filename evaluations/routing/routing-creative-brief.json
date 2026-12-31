@@ -1,7 +1,7 @@
 {
   "id": "routing-creative-brief",
   "suite": "routing",
-  "request": "Turn the supplied product offer and approved facts into two distinct creative concepts, scripts and test hypotheses.",
+  "request": "Use this approved product offer to write two draft ad concepts, opening lines and a shot list.",
   "assertions": [
     {
       "kind": "selection",

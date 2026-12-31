@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased source changes
+
+- Publish independent tools only. Schema 3 requires an empty workflow list and supports an exact-commit web snapshot with matching individual ZIPs.
+- Limit pacing to explicit scenarios, search cleanup to manual review and budget allocation to simulation. Keep weekly comparison, factual summaries and approved creative drafts separate.
+
 ## Skill source update - 2026-12-29
 
 - Pacing reports the amount over budget in `over_budget` and gives no daily target once a budget is overspent.

@@ -41,6 +41,7 @@
     }
   ],
   "humanReview": [
+    "Return review rows only. Check protected, converting and uncertain queries. No upload or automatic exclusion.",
     "Lists both queries once, protects Acme excel, proposes the template query as an exact negative and says candidates only because no negative list is supplied.",
     "Names 900 TRY as past cost, not a saving."
   ],

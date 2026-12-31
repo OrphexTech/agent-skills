@@ -12,6 +12,10 @@ function readArguments(argv) {
     if (arg === '--help' || arg === '-h') {
       return { help: true };
     }
+    if (arg === '--source-snapshot') {
+      options.sourceSnapshot = true;
+      continue;
+    }
     if (arg === '--source-sha' || arg === '--installer-version') {
       const value = argv[index + 1];
       if (!value || value.startsWith('--')) throw new Error(arg + ' requires a value');
@@ -28,7 +32,7 @@ function readArguments(argv) {
 
 function usage() {
   return [
-    'Usage: node scripts/build_catalog.mjs --source-sha <git-commit> --installer-version <semver>',
+    'Usage: node scripts/build_catalog.mjs --source-sha <git-commit> --installer-version <semver> [--source-snapshot]',
     'Or set ORPHEX_SKILLS_SOURCE_SHA and ORPHEX_SKILLS_INSTALLER_VERSION.',
     'The output is dist/catalog.json plus one dist/<slug>.zip per skill and is ignored by Git.'
   ].join('\n');
@@ -51,7 +55,7 @@ try {
   const changed = execFileSync('git', ['diff', '--name-only', sourceSha, '--', ...inputPaths], { cwd: DEFAULT_ROOT, encoding: 'utf8' }).trim();
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', ...inputPaths], { cwd: DEFAULT_ROOT, encoding: 'utf8' }).trim();
   if (changed || untracked) throw new Error('catalog input files must match the committed source tree; commit source edits before building');
-  const { errors, catalog } = await validateSource(DEFAULT_ROOT, { sourceSha, installerVersion });
+  const { errors, catalog } = await validateSource(DEFAULT_ROOT, { sourceSha, installerVersion, sourceSnapshot: options.sourceSnapshot });
   if (errors.length) throw new Error(errors.join('\n'));
 
   const outputPath = path.join(DEFAULT_ROOT, 'dist/catalog.json');

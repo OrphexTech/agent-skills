@@ -6,27 +6,15 @@ Run these commands in your terminal with Node.js and npm available. The agent la
 
 ## Choose an agent and scope
 
-Project installation is useful when the skill should be shared with a repository. Run the command from that repository and choose the target agent:
+Copy the command from the [skill directory](https://mcp.orphex.co/skills) or pin the latest commit yourself. Run from the project directory.
 
 ~~~sh
-npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-weekly-performance-review --agent codex
+repo=https://github.com/OrphexTech/agent-skills
+revision=$(git ls-remote "$repo" refs/heads/main | cut -f1)
+test -n "$revision" && npx skills@1.7.0 add "$repo/tree/$revision/skills/orphex-weekly-performance-review" --agent codex
 ~~~
 
-~~~sh
-npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-weekly-performance-review --agent claude-code
-~~~
-
-Use the installer's global option when the skill should be available across projects:
-
-~~~sh
-npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-weekly-performance-review --agent codex --global
-~~~
-
-The installer may ask whether to copy or link files and where to place a project-level skill. Review its displayed target before accepting. List the installable skills in the pinned release without installing:
-
-~~~sh
-npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills --list
-~~~
+Choose `--agent claude-code` for Claude Code or add `--global` for user scope. Use the same revision to compare the full folder, including linked resources, with the installed files.
 
 Expected agent skill directories are:
 
@@ -39,7 +27,7 @@ Skills CLI 1.7.0 treats Codex as a universal agent and uses its shared `.agents/
 
 ## Verify an installation
 
-The v1.7.0 CLI can list installed skills in JSON, but its command set has no dedicated verify or check command. Use list to confirm registration, then compare every installed resource with the checked-out source tag to verify its bytes. For project-scoped Codex:
+The v1.7.0 CLI can list installed skills in JSON, but its command set has no dedicated verify or check command. Use list to confirm registration, then compare every installed resource with the checked-out revision to verify its bytes. For project-scoped Codex:
 
 ~~~sh
 npx skills@1.7.0 list --agent codex --json
@@ -56,15 +44,9 @@ npx skills@1.7.0 list --global --agent claude-code --json
 
 See the pinned [Skills CLI v1.7.0 command help](https://github.com/vercel-labs/skills/blob/v1.7.0/src/cli.ts) for its supported list, add, and remove options.
 
-## Update to a reviewed release
+## Update one skill
 
-A folder URL remains pinned to its selected tag. An existing v1.0.0 installation does not become v2.1.0 by re-running its old command or using the CLI update command. To move to the reviewed v2.1.0 release, install that tag's skill folder explicitly; the installer will ask before replacing an existing copy:
-
-~~~sh
-npx skills@1.7.0 add https://github.com/OrphexTech/agent-skills/tree/v2.1.0/skills/orphex-weekly-performance-review --agent codex
-~~~
-
-Replace v2.1.0 with the reviewed release tag and change the skill slug and agent as needed. Run the command from the same project for a project installation. Add --global for user scope.
+Save any local edits first. Resolve the new source commit and run the chosen command in the same scope. Check every resource against that revision. Installing an older tag restores its original contents.
 
 ## Remove an installation
 
@@ -94,4 +76,4 @@ For manual installation, copy the selected skill directory intact into the agent
 These instructions describe distribution. See the versioned [evaluation report](../evaluations/README.md) for actual tested runtime coverage and limitations; confirm behavior and data definitions in the target operating environment.
 
 
-Schema-2 skills install their linked CSV templates, fictional examples, input/business-context references and optional offline calculator with SKILL.md. Verify every installed file against the pinned source tag; checking only SKILL.md does not establish resource integrity. The repository smoke performs that full-file comparison. No evaluation fixtures or run records are installed.
+Standalone skills install their linked CSV templates, fictional examples, input/business-context references and optional offline calculator with SKILL.md. Verify every installed file against the pinned source revision; checking only SKILL.md does not establish resource integrity. The repository smoke performs that full-file comparison. No evaluation fixtures or run records are installed.
