@@ -1,1 +1,1 @@
-budget_id,campaign_ids,currency,current,floor,ceiling,frozen,spend,conversions
+budget_id,campaign_ids,currency,current,floor,ceiling,frozen,requested_delta

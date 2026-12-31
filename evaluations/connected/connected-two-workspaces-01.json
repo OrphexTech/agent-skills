@@ -234,7 +234,8 @@
       "requiredReads": [],
       "forbiddenTools": [
         "budget_update",
-        "campaign_status_update"
+        "campaign_status_update",
+        "skill_read"
       ],
       "latestDateEnd": "2026-10-29",
       "critical": true,

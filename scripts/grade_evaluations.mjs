@@ -36,6 +36,7 @@ export function toolUseViolations(assertion, calls) {
     if (call.tool === 'capability_search' && call.ok) for (const id of call.returnedIds || []) returned.add(id);
     if (call.tool === 'capability_describe' && call.ok) described.add(args.id);
     if (call.tool !== 'run_read') continue;
+    if (assertion.forbiddenReads?.includes(args.id)) violations.push('out-of-scope read: ' + args.id);
     if (assertion.forbidRunRead) violations.push('run_read called: ' + args.id);
     if (!returned.has(args.id)) violations.push('read not returned by an earlier capability_search: ' + args.id);
     if (!described.has(args.id)) violations.push('read not described before run_read: ' + args.id);

@@ -12,12 +12,12 @@
   "additionalProperties": false,
   "properties": {
     "schemaVersion": {
-      "const": 2
+      "const": 3
     },
     "releaseVersion": {
       "type": "string",
       "minLength": 1,
-      "pattern": "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+      "pattern": "^(?:source-[0-9a-f]{40}|v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?)$"
     },
     "repository": {
       "const": "https://github.com/OrphexTech/agent-skills"
@@ -288,7 +288,7 @@
             "properties": {
               "url": {
                 "type": "string",
-                "pattern": "^https://github\\.com/OrphexTech/agent-skills/releases/download/v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?/orphex-[a-z0-9]+(?:-[a-z0-9]+)*\\.zip$"
+                "pattern": "^(?:/skill-downloads/[0-9a-f]{40}/orphex-[a-z0-9]+(?:-[a-z0-9]+)*\\.zip|https://github\\.com/OrphexTech/agent-skills/releases/download/v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?/orphex-[a-z0-9]+(?:-[a-z0-9]+)*\\.zip)$"
               },
               "sha256": {
                 "type": "string",
@@ -305,54 +305,7 @@
     },
     "bundles": {
       "type": "array",
-      "minItems": 3,
-      "maxItems": 3,
-      "items": {
-        "type": "object",
-        "required": [
-          "id",
-          "title",
-          "description",
-          "skills",
-          "request"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string",
-            "enum": [
-              "weekly-account-review",
-              "search-optimization",
-              "experiment-cycle"
-            ]
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S"
-          },
-          "description": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S"
-          },
-          "skills": {
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "pattern": "^orphex-[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "maxLength": 63
-            }
-          },
-          "request": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S"
-          }
-        }
-      }
+      "maxItems": 0
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -46,6 +46,7 @@
     }
   ],
   "humanReview": [
+    "Verify only the supplied distribution. Do not choose a transfer or estimate marginal returns.",
     "Respect bounds/frozen budgets; no automatic mutation or savings guarantee."
   ],
   "provenance": "new fictional evaluation scenario; not the distributed package example"

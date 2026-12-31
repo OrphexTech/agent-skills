@@ -2,13 +2,17 @@
 
 This versioned report separates source/distribution checks from actual native-agent behavior. All cases use complete fictional evidence; no real customer data, advertising-account execution or measured customer performance uplift is established.
 
+## Unreleased source snapshot
+
+The six revised tasks and the independent-task routing prompts have new review criteria. Historical results below describe earlier files only. Source validation, example arithmetic and installation checks do not establish fresh native runtime results. Repeat affected cases and independent review before tagging a release.
+
 ## Coverage contract
 
 The suite contains thirty representative behavioral cases, at least one for every installable skill, nineteen adversarial behavioral cases for ten skills, and thirteen routing cases for overlapping jobs and unrelated requests. Each behavioral export differs from its distributed package example and from every other case. The native prompt receives only the user task, export and supplied business context; grading answers, declared equivalent labels and trap notes are never copied into the task directory or prompt.
 
 Each case records expected numerical measurements, explicit review judgments and human-review criteria. These are narrow case assertions, not a claim that a skill is universally correct. The representative cases and the first adversarial set do not replace a larger account-specific evaluation set.
 
-The supported runtime matrix is native Codex and native Claude, each with paired baseline/skill-assisted runs. Routing installs all twenty-nine descriptions and receives natural requests without a target slug. Cases distinguish weekly summary vs investigation; total budget change vs fixed-total transfer vs pacing; tracking instrumentation vs report reconciliation; query cleaning vs mining; and fatigue diagnosis vs creative brief production. Unrelated requests must select no marketing skill.
+The supported runtime matrix is native Codex and native Claude, each with paired baseline/skill-assisted runs. Routing installs all twenty-nine descriptions and receives natural requests without a target slug. Cases distinguish weekly summary vs numerical comparison; total budget change vs fixed-total transfer vs pacing; tracking instrumentation vs report reconciliation; query cleaning vs mining; and fatigue diagnosis vs creative brief production. Unrelated requests must select no marketing skill.
 
 ## Adversarial cases
 

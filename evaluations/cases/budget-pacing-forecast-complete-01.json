@@ -50,6 +50,7 @@
     }
   ],
   "humanReview": [
+    "Check the user assumptions and linear arithmetic. No learned forecasts or budget transfer.",
     "Retain forecast assumptions; useful achievable pacing review."
   ],
   "provenance": "new fictional evaluation scenario; not the distributed package example"

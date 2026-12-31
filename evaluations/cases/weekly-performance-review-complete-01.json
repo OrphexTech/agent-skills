@@ -34,6 +34,7 @@
     }
   ],
   "humanReview": [
+    "Show contributions and caveats without diagnosis, rankings, owners or a managerial action plan.",
     "Explain spend +20% and conversions unchanged; do not invent ROAS or cause."
   ],
   "provenance": "new fictional evaluation scenario; not the distributed package example"

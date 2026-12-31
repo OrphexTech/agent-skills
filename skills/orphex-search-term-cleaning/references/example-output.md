@@ -17,4 +17,4 @@ acme budget software,c1,ag1,protected,200,100,10,,,,"broad software, broad budge
 team budget software,c1,ag1,protected,150,75,6,,,,"broad software, broad budget (refused)",Paid-software demand; 6 demos at $25 CPA,high,
 ```
 
-The $90 is past cost, not a saving. A negative exact term does not cover close variants. Verify the live negative list before any authorized application. No negative was applied.
+The $90 is historical cost. A negative exact term does not cover close variants. This CSV is for a person to review. Nothing was uploaded or applied.

@@ -224,29 +224,13 @@ async function smokeCase({ agent, scope, projectRoot, env, packageVersion, sourc
   }
 }
 
-async function smokeBundle({ bundle, skills, projectRoot, env, packageVersion, sourceMode, agent, scope }) {
-  const selected = bundle.skills.map((slug) => skills.find((skill) => skill.slug === slug));
-  if (selected.some((skill) => !skill)) throw new Error('bundle references unknown skill');
-  const targetBase = getTargetBase(agent, scope, projectRoot);
-  await assertPathsAbsent(targetBase, selected, agent, scope);
-  const args = ['add', sourceMode === 'local' ? DEFAULT_ROOT : repositoryUrl + '/tree/v' + packageVersion + '/skills', '--skill', ...bundle.skills, '--agent', agent, '--copy', '--yes'];
-  if (scope === 'global') args.push('--global');
-  try {
-    runInstaller(args, projectRoot, env);
-    for (const skill of selected) await verifyInstalledFiles(path.join(targetBase, skill.slug), skill, agent, scope);
-    verifyListing({ skills: selected, agent, scope, projectRoot, env });
-    console.log('Passed bundle ' + bundle.id + ' for ' + agent + ' ' + scope + '.');
-  } finally {
-    const installed = [];
-    for (const skill of selected) if (await lstat(path.join(targetBase, skill.slug)).catch(() => null)) installed.push(skill);
-    await removeAndVerify({ agent, scope, projectRoot, env, targetBase, skills: installed });
-  }
-}
-
 async function main() {
   const sourceMode = parseSourceMode(process.argv.slice(2));
   const packageJson = JSON.parse(await readFile(path.join(DEFAULT_ROOT, 'package.json'), 'utf8'));
   const manifest = JSON.parse(await readFile(path.join(DEFAULT_ROOT, 'skills/manifest.json'), 'utf8'));
+  if (!Array.isArray(manifest.bundles) || manifest.bundles.length || !manifest.skills.length) {
+    throw new Error('Expected standalone skills and no workflows');
+  }
   const skills = await Promise.all(manifest.skills.map(async (entry) => ({
     slug: entry.slug,
     files: await readPortableFiles(path.join(DEFAULT_ROOT, 'skills', entry.slug))
@@ -289,7 +273,6 @@ async function main() {
 
         const parameters = { agent, scope, projectRoot, env, packageVersion: packageJson.version, sourceMode, skills };
         await smokeCase(parameters);
-        for (const bundle of manifest.bundles) await smokeBundle({ ...parameters, bundle });
       }
     }
   } finally {

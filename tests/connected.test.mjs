@@ -38,7 +38,7 @@ function callTool(handle, name, args, id = 1) {
   return { isError: response.result.isError, text: response.result.content[0].text };
 }
 
-test('connected fixtures cover six scenarios with fictional workspaces and only reads their skill names', async () => {
+test('connected fixtures cover six scenarios with fictional workspaces and explicit read boundaries', async () => {
   const fixtures = await loadFixtures();
   assert.deepEqual(fixtures.map((fixture) => fixture.scenario).sort(), [...SCENARIOS].sort());
   for (const fixture of fixtures) {
@@ -49,8 +49,22 @@ test('connected fixtures cover six scenarios with fictional workspaces and only 
     assert.ok(server.workspaces.every((entry) => /^ws-fixture-[a-z]+$/.test(entry.ref) && entry.name.startsWith('Fictional ')), fixture.id);
     const instructions = await readFile(path.join(DEFAULT_ROOT, 'skills', fixture.skill, 'SKILL.md'), 'utf8');
     const ids = new Set([...Object.values(server.search).flat(), ...Object.keys(server.capabilities)]);
-    for (const id of ids) assert.ok(instructions.includes('`' + id + '`'), fixture.id + ' names a read its SKILL.md does not: ' + id);
-    for (const guide of server.guides) assert.ok(instructions.includes('topic `' + guide.topic + '`') || instructions.includes(', then `' + guide.topic + '`'), fixture.id + ' guide topic not in SKILL.md: ' + guide.topic);
+    const boundary = fixture.assertions.find((a) => a.kind === 'tool-use');
+    for (const id of ids) {
+      const named = instructions.includes('`' + id + '`');
+      if (boundary.forbiddenReads?.includes(id)) {
+        assert.equal(named, false, fixture.id + ' instructs a restricted read');
+        const violations = toolUseViolations(boundary, [{ tool: 'run_read', arguments: { id } }]);
+        assert.ok(violations.includes('out-of-scope read: ' + id));
+      } else {
+        assert.ok(named, fixture.id + ' names a read its SKILL.md does not: ' + id);
+      }
+    }
+    if (boundary.forbiddenTools.includes('skill_read')) {
+      assert.ok(!instructions.includes('`skill_read`'));
+    } else {
+      for (const guide of server.guides) assert.ok(instructions.includes('topic `' + guide.topic + '`') || instructions.includes(', then `' + guide.topic + '`'), fixture.id + ' guide topic not in SKILL.md: ' + guide.topic);
+    }
     const base = await loadCase(fixture.baseCase);
     assert.equal(base.skill, fixture.skill, fixture.id);
     if (SAME_ANSWER.includes(fixture.scenario)) assert.deepEqual(answerAssertions(fixture), base.assertions, fixture.id + ' must keep its base case answer');

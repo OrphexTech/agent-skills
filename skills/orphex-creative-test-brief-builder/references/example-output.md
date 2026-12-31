@@ -1,17 +1,15 @@
 # Fictional example output
 
-## Concept A — Trial first
+## A · Product demonstration
 
-- Hypothesis: opening with the approved trial offer encourages qualified finance-team prospects to explore the product.
-- Hook: “Try team budget software for 14 days.” Source: claim1.
-- Execution: open on that offer title, use the supplied screen recording as provided, and close with “Explore the 14-day trial.” All spoken and caption copy uses only claim1's approved product and trial facts; subtitles and the existing recording come from prod1. Confirm the recording and destination match those facts before publishing.
+Opening line — “Try team budget software for 14 days.” (claim1)
 
-## Concept B — Product first
+Show the approved product recording with subtitles, then close on the 14-day trial wording. (prod1, claim1)
 
-- Hypothesis: opening on the existing product demonstration improves qualified intent compared with an offer-first opening.
-- Hook: “A quick look at team budget software.” Source: claim1.
-- Execution: show the same supplied recording, then the same trial offer and CTA; change only the opening/story order. Avoid invented speed, savings, security, or workflow-capability claims.
+## B · Finance team use case
 
-**Production dependency:** insight1 establishes that finance teams want a shared view; it does not establish that Acme provides that capability. Any shared-view messaging or a sequence that combines team views into an overview requires an approved product-capability fact and matching demo frames. That concept is not included in these ready copy/story proposals.
+Opening line — “Working on the team budget?” (insight1)
 
-**Test proposal:** compare trial-first and product-first openings under a feasible consistent assignment design; primary metric qualified demos per eligible assigned prospect, with offer/landing page constant. Instrument qualification first because obs1 does not establish it. Budget, duration, sample feasibility, and guardrail acceptance remain decisions for the experiment plan. These are unvalidated concepts and production briefs; no ads published.
+Open with the question as a caption, cut to the same supplied recording and close with “Explore the 14-day trial.” (prod1, claim1)
+
+The research informs the question only. No testimonials or unsupported product promises are included.

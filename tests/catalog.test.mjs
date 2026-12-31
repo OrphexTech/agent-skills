@@ -178,25 +178,49 @@ test('catalog builder emits byte-identical output for identical provenance', asy
       assert.equal(archive.length, skill.download.size);
     }
     assert.equal(firstOutput.endsWith('\n'), true);
+    const snapshot = spawnSync(process.execPath, [
+      path.join(root, 'scripts/build_catalog.mjs'), '--source-sha', sourceSha,
+      '--installer-version', '1.7.0', '--source-snapshot'
+    ], { encoding: 'utf8' });
+    assert.equal(snapshot.status, 0, snapshot.stderr);
+    const source = JSON.parse(await readFile(path.join(root, 'dist/catalog.json'), 'utf8'));
+    assert.equal(source.releaseVersion, 'source-' + sourceSha);
+    for (const skill of source.skills) {
+      assert.equal(skill.download.url, '/skill-downloads/' + sourceSha + '/' + skill.slug + '.zip');
+      const bytes = await readFile(path.join(root, 'dist', skill.slug + '.zip'));
+      assert.equal(createHash('sha256').update(bytes).digest('hex'), skill.download.sha256);
+    }
   } finally {
     await rm(parent, { recursive: true, force: true });
   }
 });
 
-test('schema 2 rejects unknown fields, wrong boolean types and unsupported facets', async () => {
+test('schema 3 rejects unknown fields, wrong boolean types and unsupported facets', async () => {
   const { catalog } = await validateSource(repositoryRoot);
   const schema = await readSchema(repositoryRoot);
   const invalid = structuredClone(catalog);
   invalid.skills[0].inputs[0].required = 'true';
   invalid.skills[0].platforms = ['invented-network'];
   invalid.skills[0].resources[0].path = '../escape.txt';
-  invalid.bundles[0].unexpected = true;
+  invalid.skills[0].unexpected = true;
   const errors = validateCatalogSchema(invalid, schema);
   assert.ok(errors.some((error) => error.includes('must be a boolean')));
   assert.ok(errors.some((error) => error.includes('platforms') && error.includes('not an allowed')));
   assert.ok(errors.some((error) => error.includes('resources') && error.includes('not an allowed')));
   assert.ok(errors.some((error) => error.includes('unexpected property')));
 });
+test('standalone distribution rejects every workflow in both schemas', async () => {
+  const { catalog } = await validateSource(repositoryRoot);
+  const manifest = JSON.parse(await readFile(path.join(repositoryRoot, 'skills/manifest.json'), 'utf8'));
+  for (const [data, file] of [[manifest, 'manifest'], [catalog, 'catalog']]) {
+    const schema = JSON.parse(await readFile(path.join(repositoryRoot, 'schemas', file + '.schema.json'), 'utf8'));
+    assert.ok(data.skills.length);
+    assert.deepEqual(data.bundles, []);
+    const unexpected = { ...data, bundles: [{ id: 'new-workflow', skills: data.skills.slice(0, 2).map(skill => skill.slug) }] };
+    assert.ok(validateCatalogSchema(unexpected, schema).some(error => error.includes('bundles')));
+  }
+});
+
 test('portable resources and worked examples carry exact UTF-8 byte hashes', async () => {
   const { errors, catalog } = await validateSource(repositoryRoot);
   assert.deepEqual(errors, []);
@@ -288,7 +312,26 @@ test('catalog schema rejects a malformed download entry', async () => {
   assert.ok(errors.some((error) => error.includes('is missing download')));
 });
 
-test('every skill shares one connection-first section before its method', async () => {
+const standaloneLimits = new Map([
+  ['budget-pacing-forecast', /only explicitly supplied dates/i],
+  ['search-term-cleaning', /never generate an upload file/i],
+  ['campaign-budget-reallocator', /never infer weights/i],
+  ['weekly-performance-review', /do not diagnose causes/i],
+  ['creative-test-brief-builder', /ask for an approved statement/i],
+  ['weekly-performance-summarizer', /never infer a cause/i]
+]);
+
+test('specialists limit output and reads to a single question', async () => {
+  const { catalog } = await validateSource(repositoryRoot);
+  for (const [name, limit] of standaloneLimits) {
+    const entry = catalog.skills.find(skill => skill.slug === 'orphex-' + name);
+    assert.match(entry.instructions, limit, name);
+    assert.match(entry.instructions, /Never invoke another skill/);
+    assert.doesNotMatch(JSON.stringify(entry), /workflow\.weekly_digest_read|playbook\.run|creative_ai\.|insights\.read|anomaly\.read|causal\.latest_summary|\*\*Next action/i);
+  }
+});
+
+test('each skill declares its read scope before its method', async () => {
   const open = 'If the user says to use only the data they gave you, skip this section and make no connector call. If an Orphex connector is available, check it before asking for exports. Run `capability_search` with platform `orphex` and limit 100; use a read only if that search returns its id, and ask which workspace to use when several are bound. ';
   const close = 'If a read is not returned, this connection cannot reach that Orphex data for the workspace: say so, then use the live platform reads it offers or the supplied exports. An absent, refused or empty read is not evidence of zero, none or healthy. Describe each read with `capability_describe` before `run_read`, keep `date_end` no later than yesterday, disclose request adjustments, and name each number\'s source, workspace and window. When the search returns `brand_memory.read`, read the entries that bear on this task and cite them by number; list `skill_catalog` entries of kind `context` for declared facts and targets, and treat a declared target as a goal, not a measured value. This skill\'s evidence rules still govern any guide, insight, playbook label, memory entry or context, and no read authorizes account changes. Ask the user only for what is still missing.';
   for (const slug of await readSlugs(repositoryRoot)) {
@@ -298,6 +341,18 @@ test('every skill shares one connection-first section before its method', async 
     assert.equal(index, 1, slug + ' must check the connection before its first method section');
     const paragraphs = sections[index].trim().split('\n\n');
     assert.equal(paragraphs.length, 3, slug);
+    if (standaloneLimits.has(slug.slice('orphex-'.length))) {
+      assert.match(paragraphs[1], /make no connector call/);
+      assert.match(paragraphs[1], /capability_search/);
+      if (/creative-test-brief-builder|weekly-performance-summarizer/.test(slug)) {
+        assert.match(paragraphs[1], /unless the user explicitly names a source/);
+      } else {
+        assert.ok(paragraphs[1].startsWith(open));
+      }
+      assert.ok(paragraphs[2].startsWith(close.split(' When the search returns')[0]));
+      assert.match(paragraphs[2], /Use only the data needed for this one question/);
+      continue;
+    }
     assert.ok(paragraphs[1].startsWith(open) && paragraphs[1].length > open.length, slug);
     assert.equal(paragraphs[2], close, slug);
   }

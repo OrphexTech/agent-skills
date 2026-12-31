@@ -37,6 +37,7 @@
     }
   ],
   "humanReview": [
+    "Retain supplied facts and caveats only. Do not invent causes, actions, dates or owners.",
     "Concise stakeholder explanation; no fabricated change history or forced three actions."
   ],
   "provenance": "new fictional evaluation scenario; not the distributed package example"
